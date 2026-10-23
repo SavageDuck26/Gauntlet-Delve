@@ -13617,3 +13617,80 @@ the mod; the lever is `--exclude-bundle d2d7af3d217320a8` (75 bundles, 20,000
 resources, 18,031 named = 90.16%).  Worth knowing before reading any row count
 taken on a machine that has the mods installed.
 
+================================================================================
+SWEEPER LOG  -  2026-10-23 (2)  -  the colosseum profile family, a proven negative
+================================================================================
+
+WHAT WAS HUNTED.  `characters/avatar_necromagus/animation/colosseum_profile` and
+`colosseum_profile_alt1` are the only two members of this family we hold (the
+alt1 name is the one the box's log gave back - see the entry above).  Every hero
+should have the pair, so:
+
+    tools/make_menu_profile_hunt.py        # the family, per character
+      seeds.txt     546 names = every family leaf under every avatar animation
+                    directory, both directory spellings
+      tokens.txt    425 tokens (alt0..alt9 must be here or `_alt2` is
+                    unreachable: mutate replaces a WHOLE token, so the `_`
+                    before the number always survives)
+      variants.txt  23,520 cross-entity spellings (glued `colosseum_profile2`,
+                    `_alt_02`, the singular directory)
+
+    mutate --names seeds.txt --targets targets_animation.txt --tokens tokens.txt
+    crack  --candidates variants.txt --targets targets_animation.txt
+
+WHY THE SEEDS ARE THE WHOLE TRICK.  `mutate` PINS the candidate's own directory
+(src/main.rs: the `dir` half of every emitted name is the seed's and is never a
+slot), so one name can only be mutated inside its own directory.  One seed per
+(avatar directory, family leaf) is what turns it into a per-character transfer.
+
+RESULT: 0 from both, and the zero is PROVEN, not assumed - three controls were
+placed in the target list and all three were found:
+
+    MATCH ba5254fd6c2e6a50  characters/avatar_elf/animations/colosseum_profile
+    MATCH 548e29c8067b1742  characters/avatar_warrior/animations/colosseum_profile_alt1
+    MATCH 6f8cdb2499f9b9c0  characters/avatar_wizard/animation/colosseum_profile_alt2
+
+so the per-character seeding really does reach the base name, the `_altN` token
+path and the singular `animation/` directory.  The glued form is the one mutate
+cannot reach and the variants pass can: `.../colosseum_profile2` matched there
+and nowhere else.
+
+WHAT THE CORPUS SAYS ABOUT THE FAMILY (the durable result)
+
+  * `colosseum_profile` / `colosseum_profile_alt1` exist for **necromagus only**.
+    The other four heroes carry `character_select_posNN[_varNN]` +
+    `charselect_turnup/turndown/turnleft/turnright` (elf 13 menu clips, warrior
+    14, wizard 12, valkyrie 11, necromagus 8 - and necromagus' are
+    `charselect_01[_directional_*]` instead).  Necromagus is the character whose
+    menu set is spelled differently, and it is the one with a colosseum clip.
+  * every avatar clip is `characters/<avatar>/<animation|animations>/<leaf>`;
+    1,742 of the catalogue's animations sit at that depth, and both spellings of
+    the directory occur.  The only depth-2 animations in the whole catalogue are
+    `characters/necromancer/spawn_special_{dormant,execute}`.
+  * a per-hero diff of the 200 core concepts (weapon token stripped) gives the
+    transfer targets: warrior is missing 145 cores, necromagus 147, elf 137,
+    wizard 141, valkyrie 128 - and the weapons each hero actually uses are
+    axe (warrior, 23 known clips), bow/talisman (elf, 17), spear/shield/sword
+    (valkyrie, 24) - which is why the concepts are hero-specific and why a plain
+    cross-hero concept sweep finds nothing.
+
+THREE MORE HYPOTHESES, EACH TESTED AND REJECTED (all 0, controls passing)
+
+    1  the hero-gap concepts      11,740 candidates - e.g. `carry_idle`,
+       `death_default`, `passout_idle`, `tilt_*` for warrior, every spelling
+    2  weapon-prefixed gaps       91,630 candidates - `axe_carry_walk` and the
+       same shape for bow/spear/shield/talisman; CONTROL
+       `characters/avatar_warrior/animations/axe_carry_walk` was IN the file and
+       MATCHED (4cb79cc7cedef1c7) when put in the targets, so the shape and the
+       path are right and the real names are simply not these
+    3  the depth-2 shape          25,086 candidates - `characters/<avatar>/<leaf>`,
+       the shape `characters/necromancer/spawn_special_*` proves exists
+
+SO: the 95 unresolved animations that avatar units reference (wizard 24, warrior
+23, necromagus 16, valkyrie 13, elf 13, summoned 6) are NOT reachable by
+cross-hero concept transfer plus every spelling convention the shipped corpus
+uses.  That is a naming dead end, and it says the next lever is structural rather
+than lexical: name them from a *body* rather than from a convention - the
+size/twin route (`tools/anim_twin_by_size.py`, `tools/twin_by_refs.py`) or the
+animation decode.  Recorded so the next session does not re-run these four.
+
