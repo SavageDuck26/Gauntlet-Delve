@@ -48,21 +48,27 @@ hashcracker/
 
 The shared, append-only hit log is **`../Data/matches.tsv`** (`<hash>\t<name>`),
 tracked alongside the overlay it is merged into.
-```
+
+Every run writes its hits there **as it finds them** (`--matches ../Data/matches.tsv`,
+appended live and de-duplicated by hash) — a recovery is never held back for a later
+pass or a batch commit, because a name that lives only in a `/tmp` log is a name the
+next session has to find again.  The one exception is a **coverage control**: a
+*synthetic* name hashed to prove a shape is reachable.  Those go to `/tmp`, since
+writing them to the log would put an invented name into the record.
 
 See **[SCRIPTS.md](SCRIPTS.md)** for every script and when to use it.
 
-## Current state (2026-10-21)
+## Current state (2026-10-23)
 
-* overlay: **6,938** names - **867** unique unresolved hashes
-* catalogue: 20,000 shipped resources, **18,001 named** (90.00%), 1,999 unnamed rows
+* overlay: **6,961** names - **844** unique unresolved hashes
+* catalogue: 20,000 shipped resources, **18,032 named** (90.16%), 1,968 unnamed rows
 * GPU: ~1.1-2.0 G candidates/s (RTX 4060 Laptop, NVIDIA Vulkan) vs ~0.15 G/s
   on 12 CPU threads
 
 Remaining by family (unique hashes per type; a hash shared by several types -
-`material`+`unit`, `material`+`texture` - counts once in the 867 total):
-`animation 303 - texture 246 - shader_library 122 - material 80 - particles 67 -
-unit 39 - timpani_bank 37 - shader 36 - level 9 - flow 1`.
+`material`+`unit`, `material`+`texture` - counts once in the 844 total):
+`animation 286 - texture 246 - shader_library 119 - material 80 - particles 67 -
+unit 37 - timpani_bank 37 - shader 36 - level 8 - flow 1`.
 
 **One at a time**: the engine will happily use the whole machine, so run a
 single instance - two at once halve each other's throughput.
