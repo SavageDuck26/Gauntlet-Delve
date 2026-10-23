@@ -26,6 +26,7 @@ import collections
 import csv
 import itertools
 import json
+import math
 import pathlib
 import statistics
 import sys
@@ -51,6 +52,12 @@ def main():
                          'then feed the file to the GPU with '
                          './target/release/hashcracker crack --gpu --candidates FILE')
     ap.add_argument('--write', action='store_true', help='append hits to matches.tsv')
+    ap.add_argument('--max-combos', type=int, default=20_000_000,
+                    help='skip a (technique, flag-count) pair whose subset count '
+                         'exceeds this.  A widened pool explodes: C(130, 6) is 5.6e9 '
+                         'for ONE pair, and on 2026-10-23 this script grew to 30 GB '
+                         'of strings and the kernel killed the box - heavier is not '
+                         'better (FINDINGS 61.14/61.15)')
     args = ap.parse_args()
     extra = set()
     if args.extra_flags:
@@ -90,7 +97,8 @@ def main():
 
     tested = 0
     hits = []
-    seen = set()
+    skipped = 0
+    skipped_pairs = 0
     out_fh = pathlib.Path(args.out).open('w') if args.out else None
     try:
         for h, size in sorted(unres.items(), key=lambda kv: kv[1]):
@@ -109,20 +117,33 @@ def main():
                 for kk in {k - 1, k, k + 1}:
                     if kk < 0 or kk > len(pool):
                         continue
-                    for combo in itertools.combinations(sorted(pool), kk):
-                        name = f'{tech}:' + ':'.join(combo)
-                        if name in seen:            # the same chain recurs for every
-                            continue                # shader solved by this technique
-                        seen.add(name)
-                        tested += 1
-                        if out_fh:
-                            out_fh.write(name + '\n')
-                        elif murmur(name) == h:
-                            hits.append((h, name))
-                            print(f'  HIT {h:016x}  {name}', flush=True)
+                    # A widened pool makes the subset count explode: C(130, 6) is
+                    # 5.6e9 for ONE (technique, flag-count).  Bound it and say what
+                    # was left on the table instead of growing until the kernel
+                    # kills the process.
+                    n = math.comb(len(pool), kk)
+                    if n > args.max_combos:
+                        skipped += n
+                        skipped_pairs += 1
+                        continue
+                    try:
+                        for combo in itertools.combinations(pool, kk):
+                            name = f'{tech}:' + ':'.join(combo)
+                            tested += 1
+                            if out_fh:
+                                out_fh.write(name + '\n')
+                            elif murmur(name) == h:
+                                hits.append((h, name))
+                                print(f'  HIT {h:016x}  {name}', flush=True)
+                    except MemoryError:      # belt and braces
+                        skipped += n
+                        skipped_pairs += 1
             if out_fh and tested % 500000 < 50000:
-                print(f'  ... {h:016x}  unique written {tested:,}', flush=True)
+                print(f'  ... {h:016x}  written {tested:,}', flush=True)
     finally:
+        if skipped_pairs:
+            print(f'skipped {skipped_pairs} (technique, flag-count) pairs over the '
+                  f'{args.max_combos:,} cap = {skipped:,} combinations not enumerated')
         if out_fh:
             out_fh.close()
     if out_fh:
