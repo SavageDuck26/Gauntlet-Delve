@@ -1,4 +1,4 @@
-14,016 names in 75 bundles, alphabetical within each (generated 2026-10-23 17:58)
+14,017 names in 75 bundles, alphabetical within each (generated 2026-10-23 18:06)
 
 ### 44bcc04093e5c506   core/editor_slave/level_editor/baked_lighting   (1 name)
 ------------------------------------------------------------------------------
@@ -785,7 +785,7 @@
   vo_ssao:ssao_hq
   vo_ssao:ssao_lq
 
-### 1a9c33dcd0301dfd   core/rendering/renderer   (525 names)
+### 1a9c33dcd0301dfd   core/rendering/renderer   (526 names)
 ------------------------------------------------------------------------------
   action
   additive:diffuse_map
@@ -1157,6 +1157,7 @@
   decal_projector:deferred_decals_group_floor:deferred_decals_group_level:deferred_decals_group_prop:diffuse_map:normal_aware:normal_map
   decal_projector:deferred_decals_group_floor:deferred_decals_group_level:deferred_decals_group_prop:diffuse_map:normal_map
   decal_projector:deferred_decals_group_floor:deferred_decals_group_level:diffuse_map
+  decal_projector:deferred_decals_group_floor:deferred_decals_group_level:diffuse_map:emissive_map
   decal_projector:deferred_decals_group_floor:deferred_decals_group_level:diffuse_map:normal_aware
   decal_projector:deferred_decals_group_floor:deferred_decals_group_level:diffuse_map:normal_map
   depth_blur

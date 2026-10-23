@@ -4409,7 +4409,7 @@ BUNDLE 1a9c33dcd0301dfd   (core/rendering/renderer)
   151 shader_library           e5ee32a477239a93   1a28b12e8efc172f        70987      70987 base:instanced:jittered_transparency
   152 shader_library           e5ee32a477239a93   3d22237cc6b805a9        14996      14996 volumetric_fog:color_map:octave_2
   153 shader_library           e5ee32a477239a93   54c8c9ce40a9e1e1         2636       2636 linearize_depth
-  154 shader_library           e5ee32a477239a93   f5d825a92d9e9629        16149      16149 <unresolved>
+  154 shader_library           e5ee32a477239a93   f5d825a92d9e9629        16149      16149 decal_projector:deferred_decals_group_floor:deferred_decals_group_level:diffuse_map:emissive_map
   155 shader_library           e5ee32a477239a93   59c75728edeace8b         5859       5859 depth_fog
   156 shader_library           e5ee32a477239a93   148251fb82fe9e5f        47049      47049 billboard:diffuse_map:pivot:rotation:vertex_color
   157 shader_library           e5ee32a477239a93   4a7f58339a77c149         3406       3406 depth_blur

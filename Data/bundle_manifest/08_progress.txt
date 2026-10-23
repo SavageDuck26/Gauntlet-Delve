@@ -1,16 +1,16 @@
 GAUNTLET NAME-RECOVERY PROGRESS
 ==================================================================================================
-generated 2026-10-23 17:58   (regenerate with: python3 make_progress_report.py)
+generated 2026-10-23 18:06   (regenerate with: python3 make_progress_report.py)
 
 1. HEADLINE
 --------------------------------------------------------------------------------------------------
   catalogue rows                   20,000
-  rows with a name                 18,031   (90.16%)
+  rows with a name                 18,032   (90.16%)
   unique hashes in catalogue        7,805
-  unique hashes resolved            6,960
-  unique hashes UNRESOLVED            845
-  names in the overlay              6,960
-  hits in matches.tsv (ever)        6,357
+  unique hashes resolved            6,961
+  unique hashes UNRESOLVED            844
+  names in the overlay              6,961
+  hits in matches.tsv (ever)        6,358
   sweeps with a status log             27
   unreachable (no named ref)           33   of which orphans 33
 
@@ -24,7 +24,7 @@ generated 2026-10-23 17:58   (regenerate with: python3 make_progress_report.py)
 --------------------------------------------------------------------------------------------------
   animation                    1,756 /    520 /    286
   texture                      4,113 /    658 /    246
-  shader_library               1,233 /    305 /    120
+  shader_library               1,234 /    304 /    119
   material                     3,863 /    187 /     80
   particles                    2,335 /    141 /     67
   timpani_bank                    50 /     37 /     37
@@ -38,7 +38,7 @@ generated 2026-10-23 17:58   (regenerate with: python3 make_progress_report.py)
 --------------------------------------------------------------------------------------------------
      153  resource_packages/all_effects
      132  resource_packages/menu
-     120  core/rendering/renderer
+     119  core/rendering/renderer
      112  modules/d01_crypt/resources
      112  modules/d01_lava/resources
      109  resource_packages/d01_caves
