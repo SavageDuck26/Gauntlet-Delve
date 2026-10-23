@@ -1,4 +1,4 @@
-14,017 names in 75 bundles, alphabetical within each (generated 2026-10-23 18:06)
+14,026 names in 75 bundles, alphabetical within each (generated 2026-10-23 18:23)
 
 ### 44bcc04093e5c506   core/editor_slave/level_editor/baked_lighting   (1 name)
 ------------------------------------------------------------------------------
@@ -8,7 +8,7 @@
 ------------------------------------------------------------------------------
   core/editor_slave/level_editor/terrain_editor
 
-### 8cbde06d754ef613   core/rendering/emulate_renderer   (357 names)
+### 8cbde06d754ef613   core/rendering/emulate_renderer   (359 names)
 ------------------------------------------------------------------------------
   ao_cone_trace
   ao_integrator
@@ -148,8 +148,10 @@
   base:diffuse_map:skinned_3weights
   base:diffuse_map:skinned_3weights:static_lighting
   base:diffuse_map:static_lighting
+  base:diffuse_map:static_lighting:instanced
   base:double_sided
   base:instanced
+  base:instanced:colored_specular:diffuse_map
   base:instanced:deferred_decals_group_floor:diffuse_map:material_map
   base:instanced:deferred_decals_group_floor:diffuse_map:normal_map
   base:instanced:deferred_decals_group_level
@@ -368,7 +370,7 @@
   spot_light_debug_lights:skin
   spot_light_debug_lights:skin:shadow_mapping
 
-### b4d3a1fda591b2a4   core/rendering/mobile_renderer   (414 names)
+### b4d3a1fda591b2a4   core/rendering/mobile_renderer   (417 names)
 ------------------------------------------------------------------------------
   ao_cone_trace
   ao_integrator
@@ -508,8 +510,10 @@
   base:diffuse_map:skinned_3weights
   base:diffuse_map:skinned_3weights:static_lighting
   base:diffuse_map:static_lighting
+  base:diffuse_map:static_lighting:instanced
   base:double_sided
   base:instanced
+  base:instanced:colored_specular:diffuse_map
   base:instanced:deferred_decals_group_floor:diffuse_map:material_map
   base:instanced:deferred_decals_group_floor:diffuse_map:normal_map
   base:instanced:deferred_decals_group_level
@@ -782,10 +786,11 @@
   tone_mapping
   tone_mapping:dust
   tone_mapping:hdr
+  tone_mapping:hdr:dust
   vo_ssao:ssao_hq
   vo_ssao:ssao_lq
 
-### 1a9c33dcd0301dfd   core/rendering/renderer   (526 names)
+### 1a9c33dcd0301dfd   core/rendering/renderer   (530 names)
 ------------------------------------------------------------------------------
   action
   additive:diffuse_map
@@ -927,8 +932,10 @@
   base:diffuse_map:skinned_3weights
   base:diffuse_map:skinned_3weights:static_lighting
   base:diffuse_map:static_lighting
+  base:diffuse_map:static_lighting:instanced
   base:double_sided
   base:instanced
+  base:instanced:colored_specular:diffuse_map
   base:instanced:deferred_decals_group_floor:diffuse_map:material_map
   base:instanced:deferred_decals_group_floor:diffuse_map:normal_map
   base:instanced:deferred_decals_group_level
@@ -1160,6 +1167,7 @@
   decal_projector:deferred_decals_group_floor:deferred_decals_group_level:diffuse_map:emissive_map
   decal_projector:deferred_decals_group_floor:deferred_decals_group_level:diffuse_map:normal_aware
   decal_projector:deferred_decals_group_floor:deferred_decals_group_level:diffuse_map:normal_map
+  decal_projector:deferred_decals_group_floor:emissive_map:normal_aware
   depth_blur
   depth_fog
   dof:apply
@@ -1307,6 +1315,7 @@
   tone_mapping
   tone_mapping:dust
   tone_mapping:hdr
+  tone_mapping:hdr:dust
   vo_ssao:ssao_hq
   vo_ssao:ssao_lq
   volumetric_fog

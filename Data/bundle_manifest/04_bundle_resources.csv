@@ -4240,7 +4240,7 @@ bundle,package_path,index,type,type_hash,name_hash,name,body_size,declared_size,
 1a9c33dcd0301dfd,core/rendering/renderer,52,shader_library,e5ee32a477239a93,488d3146a7684424,billboard:diffuse_map:rotation:tangent_locked:vertex_color,49793,49793,0,1
 1a9c33dcd0301dfd,core/rendering/renderer,53,shader_library,e5ee32a477239a93,1d8f95a8a4cc64cd,billboard:diffuse_map:pivot:rotation:tangent_locked:uv_animation:vertex_color,52569,52569,0,1
 1a9c33dcd0301dfd,core/rendering/renderer,54,shader_library,e5ee32a477239a93,90f45e0bb6472064,spot_light:skin:shadow_mapping,9966,9966,0,1
-1a9c33dcd0301dfd,core/rendering/renderer,55,shader_library,e5ee32a477239a93,77899b4e9aa2e014,,85547,85547,0,1
+1a9c33dcd0301dfd,core/rendering/renderer,55,shader_library,e5ee32a477239a93,77899b4e9aa2e014,base:diffuse_map:static_lighting:instanced,85547,85547,0,1
 1a9c33dcd0301dfd,core/rendering/renderer,56,shader_library,e5ee32a477239a93,7c1f55853844b4c0,nv_dof_compute_radius,5348,5348,0,1
 1a9c33dcd0301dfd,core/rendering/renderer,57,shader_library,e5ee32a477239a93,2ebffebe2fe25769,billboard:external_rotation:vertex_color,43321,43321,0,1
 1a9c33dcd0301dfd,core/rendering/renderer,58,shader_library,e5ee32a477239a93,7396e489ba3cc2e1,base:deferred_decals_group_other:deferred_decals_group_prop:diffuse_map:double_sided:instanced:normal_map:one_bit_alpha,77643,77643,0,1
@@ -4291,7 +4291,7 @@ bundle,package_path,index,type,type_hash,name_hash,name,body_size,declared_size,
 1a9c33dcd0301dfd,core/rendering/renderer,103,shader_library,e5ee32a477239a93,18635c6c3b535ea8,mobile_filter:box,3032,3032,0,1
 1a9c33dcd0301dfd,core/rendering/renderer,104,shader_library,e5ee32a477239a93,000f43ceedc1c35b,base:diffuse_map:instanced:self_illumination_map,75759,75759,0,1
 1a9c33dcd0301dfd,core/rendering/renderer,105,shader_library,e5ee32a477239a93,b27e6c2fb33348b4,lava_pool:vegetation_bending,25623,25623,0,1
-1a9c33dcd0301dfd,core/rendering/renderer,106,shader_library,e5ee32a477239a93,57512ced7c2cba26,,11124,11124,0,1
+1a9c33dcd0301dfd,core/rendering/renderer,106,shader_library,e5ee32a477239a93,57512ced7c2cba26,decal_projector:deferred_decals_group_floor:emissive_map:normal_aware,11124,11124,0,1
 1a9c33dcd0301dfd,core/rendering/renderer,107,shader_library,e5ee32a477239a93,4531be21f4242952,base:diffuse_map:material_map:normal_map:self_illumination_map,74099,74099,0,1
 1a9c33dcd0301dfd,core/rendering/renderer,108,shader_library,e5ee32a477239a93,3122521ea1f69bd7,base:diffuse_map:self_illumination_map,70555,70555,0,1
 1a9c33dcd0301dfd,core/rendering/renderer,109,shader_library,e5ee32a477239a93,427b0aee93e5690d,tone_mapping,3332,3332,0,1
@@ -4361,7 +4361,7 @@ bundle,package_path,index,type,type_hash,name_hash,name,body_size,declared_size,
 1a9c33dcd0301dfd,core/rendering/renderer,173,shader_library,e5ee32a477239a93,56c6534105bb1543,downscale_depth,2980,2980,0,1
 1a9c33dcd0301dfd,core/rendering/renderer,174,shader_library,e5ee32a477239a93,3925e82da13613b7,base:deferred_decals_group_prop:diffuse_map:normal_map,69347,69347,0,1
 1a9c33dcd0301dfd,core/rendering/renderer,175,shader_library_group,9e5c3cc74575aeb5,7cdbfbfa9713cdee,core/rendering/health_3d,16,16,0,1
-1a9c33dcd0301dfd,core/rendering/renderer,176,shader_library,e5ee32a477239a93,b014597629df4899,,72799,72799,0,1
+1a9c33dcd0301dfd,core/rendering/renderer,176,shader_library,e5ee32a477239a93,b014597629df4899,base:instanced:colored_specular:diffuse_map,72799,72799,0,1
 1a9c33dcd0301dfd,core/rendering/renderer,177,shader_library,e5ee32a477239a93,98a93be1aaa1e6ad,,18678,18678,0,1
 1a9c33dcd0301dfd,core/rendering/renderer,178,shader_library,e5ee32a477239a93,30ace8fee498e8b2,decal_projector:deferred_decals_group_floor:deferred_decals_group_level:diffuse_map,9722,9722,0,1
 1a9c33dcd0301dfd,core/rendering/renderer,179,shader_library,e5ee32a477239a93,a1832fcfb83f0b7c,gui:diffuse_map:flipbook_animation:flipbook_animation_play,8422,8422,0,1
@@ -4450,7 +4450,7 @@ bundle,package_path,index,type,type_hash,name_hash,name,body_size,declared_size,
 1a9c33dcd0301dfd,core/rendering/renderer,262,shader_library,e5ee32a477239a93,9d2165c2313d9d08,billboard:blend_additive:diffuse_map:vertex_color,15950,15950,0,1
 1a9c33dcd0301dfd,core/rendering/renderer,263,shader_library,e5ee32a477239a93,95849d741c335007,billboard:diffuse_map:rotation:uv_animation,46985,46985,0,1
 1a9c33dcd0301dfd,core/rendering/renderer,264,shader_library,e5ee32a477239a93,c34fbb966c0cf65e,base:diffuse_map:jittered_transparency:skinned_3weights:static_lighting,95319,95319,0,1
-1a9c33dcd0301dfd,core/rendering/renderer,265,shader_library,e5ee32a477239a93,d82818735ba6fdf2,,6752,6752,0,1
+1a9c33dcd0301dfd,core/rendering/renderer,265,shader_library,e5ee32a477239a93,d82818735ba6fdf2,tone_mapping:hdr:dust,6752,6752,0,1
 1a9c33dcd0301dfd,core/rendering/renderer,266,shader_library,e5ee32a477239a93,3f2e1d347fee95af,resource_blend,3640,3640,0,1
 1a9c33dcd0301dfd,core/rendering/renderer,267,shader_library,e5ee32a477239a93,cb2fb78451682440,,12979,12979,0,1
 1a9c33dcd0301dfd,core/rendering/renderer,268,shader_library,e5ee32a477239a93,4b87607e8edd9c38,,21761,21761,0,1
@@ -12020,7 +12020,7 @@ bundle,package_path,index,type,type_hash,name_hash,name,body_size,declared_size,
 8cbde06d754ef613,core/rendering/emulate_renderer,121,shader_library,e5ee32a477239a93,7ff6d19708569197,billboard:diffuse_map:soft_particles:vertex_color,47361,47361,0,1
 8cbde06d754ef613,core/rendering/emulate_renderer,122,shader_library,e5ee32a477239a93,bc0ab591ea9dea9c,spot_light_debug_lights,4083,4083,0,1
 8cbde06d754ef613,core/rendering/emulate_renderer,123,shader_library,e5ee32a477239a93,37dd077b2b459502,,114463,114463,0,1
-8cbde06d754ef613,core/rendering/emulate_renderer,124,shader_library,e5ee32a477239a93,b014597629df4899,,72799,72799,0,1
+8cbde06d754ef613,core/rendering/emulate_renderer,124,shader_library,e5ee32a477239a93,b014597629df4899,base:instanced:colored_specular:diffuse_map,72799,72799,0,1
 8cbde06d754ef613,core/rendering/emulate_renderer,125,shader_library,e5ee32a477239a93,1ea7d1456d957344,billboard:diffuse_map:disable_lighting:soft_particles,16989,16989,0,1
 8cbde06d754ef613,core/rendering/emulate_renderer,126,shader_library,e5ee32a477239a93,2ebffebe2fe25769,billboard:external_rotation:vertex_color,43321,43321,0,1
 8cbde06d754ef613,core/rendering/emulate_renderer,127,shader_library,e5ee32a477239a93,cef0cba804d831bf,base:diffuse_map:instanced,71999,71999,0,1
@@ -12234,7 +12234,7 @@ bundle,package_path,index,type,type_hash,name_hash,name,body_size,declared_size,
 8cbde06d754ef613,core/rendering/emulate_renderer,335,shader_library,e5ee32a477239a93,0389c96b16f984d7,billboard:blend_additive:diffuse_map:rotation:vertex_color,16970,16970,0,1
 8cbde06d754ef613,core/rendering/emulate_renderer,336,shader_library,e5ee32a477239a93,88a3acfdd5602787,base:self_illumination_map:self_illumination_multiplier_map:silhouette:silhouette_decals_group_level,98235,98235,0,1
 8cbde06d754ef613,core/rendering/emulate_renderer,337,shader_library,e5ee32a477239a93,e16267cdc8f51181,base:deferred_decals_group_level,64711,64711,0,1
-8cbde06d754ef613,core/rendering/emulate_renderer,338,shader_library,e5ee32a477239a93,77899b4e9aa2e014,,85547,85547,0,1
+8cbde06d754ef613,core/rendering/emulate_renderer,338,shader_library,e5ee32a477239a93,77899b4e9aa2e014,base:diffuse_map:static_lighting:instanced,85547,85547,0,1
 8cbde06d754ef613,core/rendering/emulate_renderer,339,shader_library,e5ee32a477239a93,a4edc6d2a2b9fbdb,billboard:blend_additive:diffuse_map:external_rotation:vertex_color,16370,16370,0,1
 8cbde06d754ef613,core/rendering/emulate_renderer,340,shader_library,e5ee32a477239a93,3925e82da13613b7,base:deferred_decals_group_prop:diffuse_map:normal_map,69347,69347,0,1
 8cbde06d754ef613,core/rendering/emulate_renderer,341,shader_library,e5ee32a477239a93,b14bbce3e1d9205e,base:colored_specular:deferred_decals_group_prop:diffuse_map:self_illumination_map:self_illumination_multiplier_map:static_lighting,89831,89831,0,1
@@ -14267,7 +14267,7 @@ b4d3a1fda591b2a4,core/rendering/mobile_renderer,34,shader_library_group,9e5c3cc7
 b4d3a1fda591b2a4,core/rendering/mobile_renderer,35,shader_library,e5ee32a477239a93,9e048675febcd296,base:deferred_decals_group_floor:diffuse_map:global_uv_scale:instanced:normal_map:uv_proj_world_z,75431,75431,0,1
 b4d3a1fda591b2a4,core/rendering/mobile_renderer,36,shader_library,e5ee32a477239a93,f2f6f5c0c2d5efb5,filter:separable_gaussian_13tap_x,4220,4220,0,1
 b4d3a1fda591b2a4,core/rendering/mobile_renderer,37,shader_library,e5ee32a477239a93,3925702b7327f503,base:deferred_decals_group_level:diffuse_map:instanced:material_tint_rgb:normal_map,77047,77047,0,1
-b4d3a1fda591b2a4,core/rendering/mobile_renderer,38,shader_library,e5ee32a477239a93,d82818735ba6fdf2,,6752,6752,0,1
+b4d3a1fda591b2a4,core/rendering/mobile_renderer,38,shader_library,e5ee32a477239a93,d82818735ba6fdf2,tone_mapping:hdr:dust,6752,6752,0,1
 b4d3a1fda591b2a4,core/rendering/mobile_renderer,39,shader_library,e5ee32a477239a93,479d328d4e132444,base:skinned_1weight,71191,71191,0,1
 b4d3a1fda591b2a4,core/rendering/mobile_renderer,40,shader_library,e5ee32a477239a93,f0e62ba3360425de,ao_cone_trace,9729,9729,0,1
 b4d3a1fda591b2a4,core/rendering/mobile_renderer,41,shader_library,e5ee32a477239a93,f5353d7b5a9281b5,,18977,18977,0,1
@@ -14338,7 +14338,7 @@ b4d3a1fda591b2a4,core/rendering/mobile_renderer,105,shader_library,e5ee32a477239
 b4d3a1fda591b2a4,core/rendering/mobile_renderer,106,shader_library,e5ee32a477239a93,298d18ad1e394b4c,base:deferred_decals_group_prop:diffuse_map:instanced,71999,71999,0,1
 b4d3a1fda591b2a4,core/rendering/mobile_renderer,107,shader_library,e5ee32a477239a93,0389c96b16f984d7,billboard:blend_additive:diffuse_map:rotation:vertex_color,16970,16970,0,1
 b4d3a1fda591b2a4,core/rendering/mobile_renderer,108,shader_library,e5ee32a477239a93,16e34a12c1fb25fd,billboard:diffuse_map:one_bit_alpha:pivot:rotation:tangent_locked:uv_animation:vertex_color,52569,52569,0,1
-b4d3a1fda591b2a4,core/rendering/mobile_renderer,109,shader_library,e5ee32a477239a93,b014597629df4899,,72799,72799,0,1
+b4d3a1fda591b2a4,core/rendering/mobile_renderer,109,shader_library,e5ee32a477239a93,b014597629df4899,base:instanced:colored_specular:diffuse_map,72799,72799,0,1
 b4d3a1fda591b2a4,core/rendering/mobile_renderer,110,shader_library,e5ee32a477239a93,5a76d47ff4898bf0,billboard:blend_additive:diffuse_map:pivot:rotation:soft_particles:vertex_color,20030,20030,0,1
 b4d3a1fda591b2a4,core/rendering/mobile_renderer,111,shader_library,e5ee32a477239a93,ed135c342873908b,base:deferred_decals_group_floor:deferred_decals_group_prop:diffuse_map,66587,66587,0,1
 b4d3a1fda591b2a4,core/rendering/mobile_renderer,112,shader_library,e5ee32a477239a93,90f45e0bb6472064,spot_light:skin:shadow_mapping,9966,9966,0,1
@@ -14391,7 +14391,7 @@ b4d3a1fda591b2a4,core/rendering/mobile_renderer,158,shader_library,e5ee32a477239
 b4d3a1fda591b2a4,core/rendering/mobile_renderer,159,shader_library,e5ee32a477239a93,a8fdfa254ce9652d,base:deferred_decals_group_prop:diffuse_map:fade_to_black_z_pos:instanced,73087,73087,0,1
 b4d3a1fda591b2a4,core/rendering/mobile_renderer,160,shader_library,e5ee32a477239a93,0b10bab9a24e7fc7,billboard:blend_additive:diffuse_map:external_rotation:pivot:soft_particles:tangent_locked:vertex_color,19430,19430,0,1
 b4d3a1fda591b2a4,core/rendering/mobile_renderer,161,shader_library,e5ee32a477239a93,61cf7771826985c7,base:diffuse_map:normal_map:vc_tint_rgb,70587,70587,0,1
-b4d3a1fda591b2a4,core/rendering/mobile_renderer,162,shader_library,e5ee32a477239a93,77899b4e9aa2e014,,85547,85547,0,1
+b4d3a1fda591b2a4,core/rendering/mobile_renderer,162,shader_library,e5ee32a477239a93,77899b4e9aa2e014,base:diffuse_map:static_lighting:instanced,85547,85547,0,1
 b4d3a1fda591b2a4,core/rendering/mobile_renderer,163,shader_library,e5ee32a477239a93,f713be3d77806e7b,mobile_blend,5022,5022,0,1
 b4d3a1fda591b2a4,core/rendering/mobile_renderer,164,shader_library,e5ee32a477239a93,67e766e0754ee840,dof:separable_gaussian_13tap_x,4680,4680,0,1
 b4d3a1fda591b2a4,core/rendering/mobile_renderer,165,shader_library,e5ee32a477239a93,07b1d4ba082cd96e,billboard:diffuse_map:disable_lighting:one_bit_alpha:pivot:tangent_locked:uv_animation:vertex_color,25273,25273,0,1

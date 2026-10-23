@@ -1,16 +1,16 @@
 GAUNTLET NAME-RECOVERY PROGRESS
 ==================================================================================================
-generated 2026-10-23 18:06   (regenerate with: python3 make_progress_report.py)
+generated 2026-10-23 18:23   (regenerate with: python3 make_progress_report.py)
 
 1. HEADLINE
 --------------------------------------------------------------------------------------------------
   catalogue rows                   20,000
-  rows with a name                 18,032   (90.16%)
+  rows with a name                 18,041   (90.20%)
   unique hashes in catalogue        7,805
-  unique hashes resolved            6,961
-  unique hashes UNRESOLVED            844
-  names in the overlay              6,961
-  hits in matches.tsv (ever)        6,358
+  unique hashes resolved            6,965
+  unique hashes UNRESOLVED            840
+  names in the overlay              6,965
+  hits in matches.tsv (ever)        6,362
   sweeps with a status log             27
   unreachable (no named ref)           33   of which orphans 33
 
@@ -24,7 +24,7 @@ generated 2026-10-23 18:06   (regenerate with: python3 make_progress_report.py)
 --------------------------------------------------------------------------------------------------
   animation                    1,756 /    520 /    286
   texture                      4,113 /    658 /    246
-  shader_library               1,234 /    304 /    119
+  shader_library               1,243 /    295 /    115
   material                     3,863 /    187 /     80
   particles                    2,335 /    141 /     67
   timpani_bank                    50 /     37 /     37
@@ -38,7 +38,7 @@ generated 2026-10-23 18:06   (regenerate with: python3 make_progress_report.py)
 --------------------------------------------------------------------------------------------------
      153  resource_packages/all_effects
      132  resource_packages/menu
-     119  core/rendering/renderer
+     115  core/rendering/renderer
      112  modules/d01_crypt/resources
      112  modules/d01_lava/resources
      109  resource_packages/d01_caves
@@ -46,9 +46,9 @@ generated 2026-10-23 18:06   (regenerate with: python3 make_progress_report.py)
      105  modules/d01_caves/resources
      104  resource_packages/morak
       95  resource_packages/d01_crypt
-      94  core/rendering/mobile_renderer
-      91  core/rendering/emulate_renderer
+      91  core/rendering/mobile_renderer
       90  resource_packages/d01_arcade
+      89  core/rendering/emulate_renderer
       76  modules/menu/resources
       53  modules/d01_hub_room/resources
 
