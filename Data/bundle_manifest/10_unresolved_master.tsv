@@ -75,8 +75,6 @@ reachable	dc824bf773f5cfcc	animation	resource_packages/heroes/warrior_base	67fda
 reachable	695571c5c5c39ce3	animation	resource_packages/d01_lava	1bbcb9610a009446	11634	3	0	nothing references it	resource_packages/debug
 reachable	2d1b3c1b2955b5e5	animation	resource_packages/d01_arcade	bd1ab48c3674ac20	11630	1	0	nothing references it	resource_packages/debug
 reachable	0a92fa37700c4635	animation	resource_packages/heroes/wizard_base	8c75217fc3fad29b	11028	1	0	nothing references it	resource_packages/heroes/wizard_base
-reachable	f7a02c8cd763c2a8	animation	resource_packages/heroes/necromagus_base	40d0e0479ffe0c4c	10924	1	0	nothing references it	resource_packages/heroes/necromagus_base
-reachable	ffe4cd9a49adc53a	animation	resource_packages/heroes/necromagus_base	40d0e0479ffe0c4c	10916	1	0	nothing references it	resource_packages/heroes/necromagus_base
 reachable	a7e26a1548393cd0	animation	resource_packages/d01_hub_room	c71709da31b1d305	10900	2	0	nothing references it	resource_packages/debug
 reachable	092721a670205723	animation	resource_packages/heroes/elf_base	2c8fb6cb55aba416	10864	1	0	nothing references it	resource_packages/heroes/elf_base
 reachable	248c30dfaf2b91db	animation	resource_packages/heroes/warrior_base	67fdaf59c0374dce	10828	1	0	nothing references it	resource_packages/heroes/warrior_base
@@ -101,7 +99,6 @@ reachable	36fdaaed35b60ad0	animation	resource_packages/heroes/warrior_base	67fda
 reachable	33ba62cd08df1256	animation	resource_packages/heroes/warrior_base	67fdaf59c0374dce	9342	1	0	nothing references it	resource_packages/heroes/warrior_base
 reachable	4da973f2970c076b	animation	resource_packages/heroes/warrior_base	67fdaf59c0374dce	9334	1	0	nothing references it	resource_packages/heroes/warrior_base
 reachable	1288b690effa3932	animation	resource_packages/heroes/wizard_base	8c75217fc3fad29b	9268	1	0	nothing references it	resource_packages/heroes/wizard_base
-reachable	f575a1e2f13d958a	animation	resource_packages/heroes/necromagus_base	40d0e0479ffe0c4c	9162	1	0	nothing references it	resource_packages/heroes/necromagus_base
 reachable	9042f86875c82574	animation	resource_packages/d01_hub_room	c71709da31b1d305	8908	2	0	nothing references it	resource_packages/debug
 reachable	0d8b81a44d15bd54	animation	resource_packages/d01_lava	1bbcb9610a009446	8878	1	0	nothing references it	resource_packages/debug
 reachable	cbcf29b9b2fa1294	animation	resource_packages/heroes/wizard_base	8c75217fc3fad29b	8848	1	0	nothing references it	resource_packages/heroes/wizard_base
@@ -124,8 +121,6 @@ reachable	f7ae45850877cd42	animation	resource_packages/d01_hub_room	c71709da31b1
 reachable	9cd7b2470ebf552a	animation	resource_packages/heroes/warrior_base	67fdaf59c0374dce	7726	2	0	nothing references it	characters/avatar_warrior/warrior
 reachable	de95bd62e6a55867	animation	resource_packages/d01_caves	8d83784c3ee9305b	7716	1	0	nothing references it	resource_packages/debug
 reachable	1092db841aaaf013	animation	resource_packages/heroes/necromagus_ability	62bed773ef95d36e	7690	1	0	nothing references it	resource_packages/heroes/necromagus_ability
-reachable	638567ec527556a8	animation	resource_packages/heroes/necromagus_base	40d0e0479ffe0c4c	7552	1	0	nothing references it	resource_packages/heroes/necromagus_base
-reachable	2437be1600e96ac4	animation	resource_packages/heroes/necromagus_base	40d0e0479ffe0c4c	7528	1	0	nothing references it	resource_packages/heroes/necromagus_base
 reachable	7ae83e357a1be7a7	animation	resource_packages/heroes/warrior_base	67fdaf59c0374dce	7526	2	0	nothing references it	characters/avatar_warrior/warrior
 reachable	6f74555a3bba8869	animation	resource_packages/heroes/warrior_base	67fdaf59c0374dce	7524	2	0	nothing references it	characters/avatar_warrior/warrior
 reachable	fc3850c1181a443f	animation	resource_packages/heroes/elf_base	2c8fb6cb55aba416	7500	2	0	nothing references it	characters/avatar_elf/elf
@@ -133,7 +128,6 @@ reachable	bfa362753a850dea	animation	resource_packages/cave_boss	e06f540aaee65d0
 reachable	c2e187c3b5aff63c	animation	resource_packages/d01_caves	8d83784c3ee9305b	7360	1	0	nothing references it	resource_packages/debug
 reachable	1984a74b8e06aea1	animation	resource_packages/heroes/warrior_base	67fdaf59c0374dce	7286	2	0	nothing references it	characters/avatar_warrior/warrior
 reachable	81a73381c16fd8bd	animation	resource_packages/d01_lava	1bbcb9610a009446	7264	1	0	nothing references it	resource_packages/debug
-reachable	0b9858fc601db786	animation	modules/d01_crypt/resources	0164ad48615ba9ed	6996	2	0	nothing references it	resource_packages/debug
 reachable	7bbf618bdef79664	animation	resource_packages/cave_boss	e06f540aaee65d0d	6878	2	0	nothing references it	resource_packages/debug
 reachable	2ce1de1269a46508	animation	resource_packages/d01_hub_room	c71709da31b1d305	6850	2	0	nothing references it	resource_packages/debug
 reachable	2603b86c20902a8a	animation	resource_packages/heroes/valkyrie_base	d2fac3c70e7333f9	6822	1	0	nothing references it	resource_packages/heroes/valkyrie_base
@@ -148,7 +142,6 @@ reachable	0acf4d9eb8d8072d	animation	resource_packages/d01_caves	8d83784c3ee9305
 reachable	3b5632719ad8a10e	animation	resource_packages/d01_lava	1bbcb9610a009446	6576	1	0	nothing references it	resource_packages/debug
 reachable	a3f8f3db76653ba5	animation	resource_packages/heroes/necromagus_ability	62bed773ef95d36e	6444	2	0	nothing references it	characters/avatar_necromagus/abilities/skeleton_light
 reachable	05b37535a5a5ca18	animation	resource_packages/d01_caves	8d83784c3ee9305b	6386	3	0	nothing references it	resource_packages/debug
-reachable	e3b929b47878ef1f	animation	modules/d01_crypt/resources	0164ad48615ba9ed	6370	2	0	nothing references it	resource_packages/debug
 reachable	efb941e14164054f	animation	resource_packages/heroes/elf_base	2c8fb6cb55aba416	6340	1	0	nothing references it	resource_packages/heroes/elf_base
 reachable	f180386a2e0abd0c	animation	resource_packages/d01_caves	8d83784c3ee9305b	6304	3	0	nothing references it	resource_packages/debug
 reachable	360e616f33328e71	animation	resource_packages/heroes/necromagus_base	40d0e0479ffe0c4c	6302	2	0	nothing references it	characters/avatar_necromagus/necromagus
@@ -198,11 +191,8 @@ reachable	e9f141c57294d4f9	animation	resource_packages/heroes/warrior_base	67fda
 reachable	6b5dbefaa539c7e9	animation	resource_packages/heroes/warrior_base	67fdaf59c0374dce	5562	1	0	nothing references it	resource_packages/heroes/warrior_base
 reachable	beef8a4b2576e41c	animation	resource_packages/d01_caves	8d83784c3ee9305b	5550	1	0	nothing references it	resource_packages/debug
 reachable	da9935c5cde1e159	animation	resource_packages/d01_lava	1bbcb9610a009446	5544	1	0	nothing references it	resource_packages/debug
-reachable	d3c141fc21e34e03	animation	resource_packages/heroes/wizard_base	8c75217fc3fad29b	5526	1	0	nothing references it	resource_packages/heroes/wizard_base
 reachable	15627223d3fe87dc	animation	resource_packages/heroes/warrior_base	67fdaf59c0374dce	5522	1	0	nothing references it	resource_packages/heroes/warrior_base
-reachable	8053fca819dae06b	animation	resource_packages/heroes/warrior_base	67fdaf59c0374dce	5466	1	0	nothing references it	resource_packages/heroes/warrior_base
 reachable	9588c7923b34af55	animation	modules/d01_crypt/resources	0164ad48615ba9ed	5434	9	0	nothing references it	characters/mummy_risen/mummy_risen
-reachable	e3ee5415cc67ccfa	animation	resource_packages/heroes/wizard_base	8c75217fc3fad29b	5410	1	0	nothing references it	resource_packages/heroes/wizard_base
 reachable	a53d5e327cc30168	animation	resource_packages/d01_arcade	bd1ab48c3674ac20	5406	1	0	nothing references it	resource_packages/debug
 reachable	d73d69cf344656d9	animation	resource_packages/crypt_boss	af66175d2487bb0d	5402	3	0	nothing references it	resource_packages/debug
 reachable	38d6705dfd77f4f7	animation	resource_packages/d01_arcade	bd1ab48c3674ac20	5384	1	0	nothing references it	resource_packages/debug
@@ -277,17 +267,10 @@ reachable	84cbe23994b3cb0b	animation	resource_packages/cave_boss	e06f540aaee65d0
 reachable	fe22ef5e55d7c102	animation	resource_packages/cave_boss	e06f540aaee65d0d	3946	2	0	nothing references it	resource_packages/debug
 reachable	f1c854b45cfe3253	animation	resource_packages/cave_boss	e06f540aaee65d0d	3906	2	0	nothing references it	resource_packages/debug
 reachable	e36527c896f0f45d	animation	resource_packages/d01_lava	1bbcb9610a009446	3844	3	0	nothing references it	resource_packages/debug
-reachable	144a49caaa929442	animation	resource_packages/heroes/necromagus_base	40d0e0479ffe0c4c	3564	1	0	nothing references it	resource_packages/heroes/necromagus_base
 reachable	d2e6a9210e7c6eda	animation	resource_packages/heroes/necromagus_ability	62bed773ef95d36e	3500	1	0	nothing references it	resource_packages/heroes/necromagus_ability
-reachable	fb0229eeb1fdd105	animation	resource_packages/heroes/elf_base	2c8fb6cb55aba416	3478	1	0	nothing references it	resource_packages/heroes/elf_base
-reachable	8a855c1142c7506b	animation	resource_packages/heroes/necromagus_base	40d0e0479ffe0c4c	3388	1	0	nothing references it	resource_packages/heroes/necromagus_base
-reachable	9a4536b8b49ffdbd	animation	resource_packages/heroes/valkyrie_base	d2fac3c70e7333f9	3380	2	0	nothing references it	resource_packages/heroes/valkyrie_base
 reachable	adadaff371454b2b	animation	resource_packages/d01_lava	1bbcb9610a009446	3312	1	0	nothing references it	resource_packages/debug
-reachable	dd9f44287b9f1c07	animation	resource_packages/heroes/warrior_base	67fdaf59c0374dce	3240	1	0	nothing references it	resource_packages/heroes/warrior_base
 reachable	a6ceed8de1d6450a	animation	resource_packages/d01_lava	1bbcb9610a009446	3078	1	0	nothing references it	resource_packages/debug
 reachable	23aacc44ada8bdd7	animation	resource_packages/misc_units	07c9b8511b5aff2e	2902	1	0	nothing references it	resource_packages/debug
-reachable	da186fcf7031b79f	animation	resource_packages/heroes/elf_base	2c8fb6cb55aba416	2886	1	0	nothing references it	resource_packages/heroes/elf_base
-reachable	e891b09b500b2bc8	animation	resource_packages/heroes/valkyrie_base	d2fac3c70e7333f9	2868	2	0	nothing references it	resource_packages/heroes/valkyrie_base
 reachable	b46d9bed95277664	animation	resource_packages/d01_hub_room	c71709da31b1d305	2862	2	0	nothing references it	resource_packages/debug
 reachable	9375dfd1032d749e	animation	resource_packages/cave_boss	e06f540aaee65d0d	2856	2	0	nothing references it	resource_packages/debug
 reachable	e2f2039dd43876fe	animation	modules/d01_crypt/resources	0164ad48615ba9ed	2532	5	0	nothing references it	characters/skeleton_warrior/skeleton_warrior
@@ -336,7 +319,6 @@ reachable	cb370f1369d08e6f	animation	resource_packages/d01_lava	1bbcb9610a009446
 reachable	6dfc28291874137f	animation	resource_packages/d01_crypt	d17420e999bf5431	220	2	0	nothing references it	resource_packages/debug
 reachable	6d8f23ba322b2808	animation	modules/d01_lava/resources	0f07a1cb5132485b	108	1	0	nothing references it	resource_packages/debug
 reachable	b000b7d45222c58f	flow	resource_packages/d01_lava	1bbcb9610a009446	580	1	0	nothing references it	resource_packages/debug
-reachable	b339df01128e0e8c	level	modules/d01_caves/resources	3ee1f740a8e57e21	78176	2	0	nothing references it	modules/d01_caves/resources
 reachable	ca90915518001ff7	level	modules/d01_caves/resources	3ee1f740a8e57e21	55424	2	0	nothing references it	modules/d01_caves/resources
 reachable	f6e003b8ed3e7eb7	level	modules/d01_crypt/resources	0164ad48615ba9ed	37632	2	0	nothing references it	modules/d01_crypt/resources
 reachable	2e5799e5242acdee	level	modules/d01_caves/resources	3ee1f740a8e57e21	13312	2	0	nothing references it	modules/d01_caves/resources
@@ -447,7 +429,6 @@ reachable	f82ccc528aa9bf20	shader_library	core/rendering/renderer	1a9c33dcd0301d
 reachable	37dd077b2b459502	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	114463	3	0	nothing references it	core/rendering/base
 reachable	8ffe0ba476466969	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	111187	3	0	nothing references it	core/rendering/base
 reachable	08f154d1b6f24e6f	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	110951	3	0	nothing references it	core/rendering/base
-reachable	7355547fffbd1b03	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	109415	3	0	nothing references it	core/rendering/base
 reachable	6a54a55183f2ba7b	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	108043	3	0	nothing references it	core/rendering/base
 reachable	7e699426d11588a6	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	105747	3	0	nothing references it	core/rendering/base
 reachable	9ff3e8c87b6a6ce0	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	100859	3	0	nothing references it	core/rendering/base
@@ -456,7 +437,6 @@ reachable	bff68bef7334f442	shader_library	core/rendering/renderer	1a9c33dcd0301d
 reachable	537eb06edd974c1b	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	92699	3	0	nothing references it	core/rendering/base
 reachable	42f82e1cc8e8edcf	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	87883	3	0	nothing references it	core/rendering/base
 reachable	4d1640193d53b4dd	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	85919	3	0	nothing references it	core/rendering/base
-reachable	77899b4e9aa2e014	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	85547	3	0	nothing references it	core/rendering/base
 reachable	776a59857034ba42	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	77251	3	0	nothing references it	core/rendering/base
 reachable	e0c5e1dff86bf2c6	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	76599	3	0	nothing references it	core/rendering/base
 reachable	b14b62c0f838a27b	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	76559	3	0	nothing references it	core/rendering/base
@@ -466,8 +446,6 @@ reachable	6c017ab0a33b1d8f	shader_library	core/rendering/renderer	1a9c33dcd0301d
 reachable	b2c6f85f67fb4e10	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	74115	3	0	nothing references it	core/rendering/base
 reachable	782b3bcdbcacfc4d	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	73675	3	0	nothing references it	core/rendering/base
 reachable	defc298bf60dde06	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	73675	3	0	nothing references it	core/rendering/base
-reachable	e21e6d4c0560b33c	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	72967	3	0	nothing references it	core/rendering/base
-reachable	b014597629df4899	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	72799	3	0	nothing references it	core/rendering/base
 reachable	a9961bab9ec0d387	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	54849	3	0	nothing references it	core/rendering/particle_billboard
 reachable	ef7f0e5471c8dcad	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	48381	1	0	nothing references it	core/rendering/character
 reachable	7f993dcfa116679f	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	48289	1	0	nothing references it	core/rendering/character
@@ -528,7 +506,6 @@ reachable	948a0a61504f3acf	shader_library	core/rendering/renderer	1a9c33dcd0301d
 reachable	ccb390ecd03939da	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	16970	3	0	nothing references it	core/rendering/particle_billboard
 reachable	74f457a7480cf342	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	16958	3	0	nothing references it	core/rendering/particle_billboard
 reachable	73d8218cd2ef706e	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	16536	3	0	nothing references it	core/rendering/base
-reachable	f5d825a92d9e9629	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	16149	1	0	nothing references it	core/rendering/decals
 reachable	91b93031c4194178	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	16031	3	0	nothing references it	core/rendering/particle_billboard
 reachable	c398831f98602942	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	15978	3	0	nothing references it	core/rendering/particle_billboard
 reachable	31d011444108a032	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	15950	3	0	nothing references it	core/rendering/particle_billboard
@@ -549,11 +526,9 @@ reachable	cb2fb78451682440	shader_library	core/rendering/renderer	1a9c33dcd0301d
 reachable	7071dd06f7c8599f	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	12383	3	0	nothing references it	core/rendering/particle_billboard
 reachable	5609ab62c318b228	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	11419	3	0	nothing references it	core/rendering/particle_billboard
 reachable	7e8d5e079c4b26cd	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	11367	3	0	nothing references it	core/rendering/particle_billboard
-reachable	57512ced7c2cba26	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	11124	1	0	nothing references it	core/rendering/decals
 reachable	17b600db334d755f	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	10430	1	0	nothing references it	core/rendering/decals
 reachable	cdd53dc65fe37f7f	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	8422	3	0	nothing references it	core/rendering/default_shaders
 reachable	c20b30fe1e64d6b4	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	6776	2	0	nothing references it	core/rendering/light_bake
-reachable	d82818735ba6fdf2	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	6752	2	0	nothing references it	core/rendering/post_processing
 reachable	e9bfabf99f005d31	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	6685	3	0	nothing references it	core/rendering/default_shaders
 reachable	e78763cc04a14422	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	6685	3	0	nothing references it	core/rendering/default_shaders
 reachable	149a32ff6550050d	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	5774	3	0	nothing references it	core/rendering/default_shaders
@@ -845,9 +820,7 @@ reachable	93f1d4141e624ab2	unit	modules/menu/resources	07cdebae91f29fae	109255	6
 reachable	7b1a13643b02dc18	unit	modules/d01_caves/resources	3ee1f740a8e57e21	90689	1	0	nothing references it	modules/d01_caves/room_caves_floor_adventure_1_template
 reachable	663815a4702cc2a4	unit	modules/d01_lava/resources	0f07a1cb5132485b	78671	7	0	nothing references it	modules/d01_lava/quilts/exits/lava_quilt_exit__xxx_xxxxi_xix_ixxxx__01
 reachable	b24d44becaece1d5	unit	modules/d01_caves/resources	3ee1f740a8e57e21	78099	3	0	nothing references it	modules/d01_caves/room_caves_floor_adventure_2_template
-reachable	bb5ee02b30a7bc64	unit	modules/d01_lava/resources	0f07a1cb5132485b	74434	10	0	nothing references it	modules/d01_lava/room_lava_floor3
 reachable	b73b0c48f5078d88	unit	modules/d01_lava/resources	0f07a1cb5132485b	55663	4	0	nothing references it	modules/d01_lava/room_lava_floor_adventure_2_template
-reachable	407ab5c0723a8c38	unit	modules/d01_lava/resources	0f07a1cb5132485b	41466	11	0	nothing references it	modules/d01_lava/quilts/base/lava_quilt_straight__e_xx_e_xx__03_rocks
 reachable	a2af86e27d41c592	unit	modules/d01_caves/resources	3ee1f740a8e57e21	40909	3	0	nothing references it	modules/d01_caves/room_caves_floor_10_boss
 reachable	0a034e4472e3aa85	unit	modules/d01_caves/resources	3ee1f740a8e57e21	40797	3	0	nothing references it	modules/d01_caves/room_caves_floor_10_boss
 reachable	2a02366d8b5f5a83	unit	modules/d01_lava/resources	0f07a1cb5132485b	40311	13	0	nothing references it	modules/d01_lava/quilts/encounters/lava_quilt_mediumroom__xox_ox_xix_ix__02_fountains_cultists
@@ -859,8 +832,8 @@ reachable	98d41dc3de48ace0	unit	modules/menu/resources	07cdebae91f29fae	21601	24
 reachable	9e8805ce8a795fed	unit	modules/d01_caves/resources	3ee1f740a8e57e21	19989	3	0	nothing references it	modules/d01_caves/room_caves_floor_adventure_2
 reachable	290d2a7170e11033	unit	modules/d01_crypt/resources	0164ad48615ba9ed	19924	2	0	nothing references it	modules/d01_crypt/room_crypt_floor3_02_north_wing
 reachable	cf87718f0422d5e0	unit	modules/d01_lava/resources	0f07a1cb5132485b	12223	1	0	nothing references it	modules/d01_lava/colosseum/lava_colosseum_01_template
-reachable	5b6437107c269db5	unit	modules/d01_caves/resources	3ee1f740a8e57e21	8016	16	1	no named referrer	modules/d01_caves/quilts/encounters/caves_quilt_smallroom__oo_ex_ii_ex__03_civilization
-reachable	e55b8a5ce3a58d36	unit	modules/d01_caves/resources	3ee1f740a8e57e21	7880	14	1	no named referrer	modules/d01_caves/quilts/encounters/caves_quilt_smallroom__oo_ex_ii_ex__03_civilization
+reachable	5b6437107c269db5	unit	modules/d01_caves/resources	3ee1f740a8e57e21	8016	17	0	nothing references it	modules/d01_caves/quilts/encounters/caves_quilt_smallroom__oo_ex_ii_ex__03_civilization
+reachable	e55b8a5ce3a58d36	unit	modules/d01_caves/resources	3ee1f740a8e57e21	7880	15	0	nothing references it	modules/d01_caves/quilts/encounters/caves_quilt_smallroom__oo_ex_ii_ex__03_civilization
 reachable	ef070bebd19a23cf	unit	modules/d01_caves/resources	3ee1f740a8e57e21	2406	1	1	no named referrer	modules/d01_caves/quilts/base/caves_quilt_straight__xx_e_xx_e__07_spider
 reachable	350ee84dacd4a224	unit	modules/d01_crypt/resources	0164ad48615ba9ed	1609	11	0	nothing references it	modules/d01_crypt/colosseum/crypt_colosseum_03_template
 reachable	69d0416658f5f934	unit	modules/d01_crypt/resources	0164ad48615ba9ed	1371	2	0	nothing references it	modules/d01_crypt/room_dummy
