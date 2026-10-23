@@ -39,8 +39,8 @@ HC = HERE.parent
 DIG = HC.parent / "Data"
 CATALOGUE = DIG / "bundle_manifest" / "04_bundle_resources.csv"
 HARVEST = HC / "work" / "harvest2" / "raw.txt"
-LUA = HC.parent.parent / "game-source"
-DOCS = HC.parent.parent / "reference" / "Stingray-Docs-md"
+LUA = HC.parent / "game-source"
+DOCS = HC.parent / "reference" / "Stingray-Docs-md"
 
 TOKEN = re.compile(r"[a-z0-9][a-z0-9_]{1,40}")
 HEXISH = re.compile(r"^[0-9a-f]{6,}$")

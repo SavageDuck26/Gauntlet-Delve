@@ -65,7 +65,7 @@ def known_dirs():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--names", nargs="*",
-                    default=[str(HC.parent.parent / d / "_names.txt")
+                    default=[str(HC.parent / d / "_names.txt")
                              for d in ("Gauntlet-PreSlayer-2015-08-11",)])
     ap.add_argument("--write", action="store_true")
     args = ap.parse_args()

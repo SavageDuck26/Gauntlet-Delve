@@ -26,7 +26,7 @@ HC = HERE.parent
 DIG = HC.parent / "Data"
 CATALOGUE = DIG / "bundle_manifest" / "04_bundle_resources.csv"
 OVERLAY = DIG / "resource_name_overlay.json"
-SOURCE = HC.parent.parent / "game-source" / "Gauntlet-SourceCode-LUA"
+SOURCE = HC.parent / "game-source" / "Gauntlet-SourceCode-LUA"
 
 PREF = re.compile(r"^effects/([a-z]+_)")
 KNOWN_PREFIXES = ["cha_", "wep_", "env_", "gam_", "hit_", "relic_", "obj_",
