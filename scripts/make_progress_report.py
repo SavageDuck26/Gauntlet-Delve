@@ -254,6 +254,7 @@ def main():
             ('../Data/bundle_manifest/10_unresolved_master.tsv', 'THE MASTER LIST: every unresolved resource with status reachable / UNREACHABLE'),
             ('../Data/bundle_manifest/11_missing_by_bundle.tsv', 'the missing hashes grouped by package + bundle + type (rows, distinct hashes, bytes, the hashes)'),
             ('../Data/bundle_manifest/12_names_by_bundle.txt', 'every name we hold, grouped by the bundle it ships in, alphabetical inside each (names only)'),
+            ('../Data/bundle_manifest/13_missing_by_hash.tsv', 'the flat view: hash<TAB>under - every missing hash and the packages it sits in, one row per placement'),
             ('../Data/matches.tsv', 'every hit ever, hash<TAB>name'),
             ('../Data/FINDINGS.txt', f'the full narrative, sections 1-{top_section}'),
     ]:
@@ -282,6 +283,13 @@ def main():
                   f'({groups} groups, {rows} rows, {hashes} hashes)')
         except Exception as exc:      # never let the extra view break the report
             print(f'  (11_missing_by_bundle.tsv not refreshed: {exc})', file=sys.stderr)
+        try:                  # ... the flat hash -> under view
+            from make_missing_report import write_missing_by_hash
+            rows, hashes = write_missing_by_hash()
+            print(f'  wrote {MANIFEST / "13_missing_by_hash.tsv"}  '
+                  f'({rows:,} placements, {hashes:,} hashes)')
+        except Exception as exc:
+            print(f'  (13_missing_by_hash.tsv not refreshed: {exc})', file=sys.stderr)
         try:                  # ... and the names-by-bundle listing
             from make_names_by_bundle import write as write_names_by_bundle
             nb, nt = write_names_by_bundle()

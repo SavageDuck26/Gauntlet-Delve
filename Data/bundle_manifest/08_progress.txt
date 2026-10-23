@@ -1,16 +1,16 @@
 GAUNTLET NAME-RECOVERY PROGRESS
 ==================================================================================================
-generated 2026-10-21 10:56   (regenerate with: python3 make_progress_report.py)
+generated 2026-10-23 17:58   (regenerate with: python3 make_progress_report.py)
 
 1. HEADLINE
 --------------------------------------------------------------------------------------------------
   catalogue rows                   20,000
-  rows with a name                 18,024   (90.12%)
+  rows with a name                 18,031   (90.16%)
   unique hashes in catalogue        7,805
-  unique hashes resolved            6,957
-  unique hashes UNRESOLVED            848
-  names in the overlay              6,957
-  hits in matches.tsv (ever)        6,355
+  unique hashes resolved            6,960
+  unique hashes UNRESOLVED            845
+  names in the overlay              6,960
+  hits in matches.tsv (ever)        6,357
   sweeps with a status log             27
   unreachable (no named ref)           33   of which orphans 33
 
@@ -22,9 +22,9 @@ generated 2026-10-21 10:56   (regenerate with: python3 make_progress_report.py)
 
 2. COVERAGE BY TYPE   (rows named / rows unresolved / unique unresolved)
 --------------------------------------------------------------------------------------------------
-  animation                    1,755 /    521 /    287
+  animation                    1,756 /    520 /    286
   texture                      4,113 /    658 /    246
-  shader_library               1,227 /    311 /    122
+  shader_library               1,233 /    305 /    120
   material                     3,863 /    187 /     80
   particles                    2,335 /    141 /     67
   timpani_bank                    50 /     37 /     37
@@ -38,16 +38,16 @@ generated 2026-10-21 10:56   (regenerate with: python3 make_progress_report.py)
 --------------------------------------------------------------------------------------------------
      153  resource_packages/all_effects
      132  resource_packages/menu
-     122  core/rendering/renderer
+     120  core/rendering/renderer
      112  modules/d01_crypt/resources
      112  modules/d01_lava/resources
      109  resource_packages/d01_caves
      106  resource_packages/d01_lava
      105  modules/d01_caves/resources
      104  resource_packages/morak
-      96  core/rendering/mobile_renderer
       95  resource_packages/d01_crypt
-      93  core/rendering/emulate_renderer
+      94  core/rendering/mobile_renderer
+      91  core/rendering/emulate_renderer
       90  resource_packages/d01_arcade
       76  modules/menu/resources
       53  modules/d01_hub_room/resources
@@ -103,6 +103,7 @@ generated 2026-10-21 10:56   (regenerate with: python3 make_progress_report.py)
   ../Data/bundle_manifest/10_unresolved_master.tsv THE MASTER LIST: every unresolved resource with status reachable / UNREACHABLE
   ../Data/bundle_manifest/11_missing_by_bundle.tsv the missing hashes grouped by package + bundle + type (rows, distinct hashes, bytes, the hashes)
   ../Data/bundle_manifest/12_names_by_bundle.txt every name we hold, grouped by the bundle it ships in, alphabetical inside each (names only)
+  ../Data/bundle_manifest/13_missing_by_hash.tsv the flat view: hash<TAB>under - every missing hash and the packages it sits in, one row per placement
   ../Data/matches.tsv                          every hit ever, hash<TAB>name
   ../Data/FINDINGS.txt                         the full narrative, sections 1-69
 

@@ -1,4 +1,4 @@
-14,009 names in 75 bundles, alphabetical within each (generated 2026-10-21 10:56)
+14,016 names in 75 bundles, alphabetical within each (generated 2026-10-23 17:58)
 
 ### 44bcc04093e5c506   core/editor_slave/level_editor/baked_lighting   (1 name)
 ------------------------------------------------------------------------------
@@ -8,7 +8,7 @@
 ------------------------------------------------------------------------------
   core/editor_slave/level_editor/terrain_editor
 
-### 8cbde06d754ef613   core/rendering/emulate_renderer   (355 names)
+### 8cbde06d754ef613   core/rendering/emulate_renderer   (357 names)
 ------------------------------------------------------------------------------
   ao_cone_trace
   ao_integrator
@@ -150,6 +150,7 @@
   base:diffuse_map:static_lighting
   base:double_sided
   base:instanced
+  base:instanced:deferred_decals_group_floor:diffuse_map:material_map
   base:instanced:deferred_decals_group_floor:diffuse_map:normal_map
   base:instanced:deferred_decals_group_level
   base:instanced:deferred_decals_group_level:diffuse_map
@@ -166,6 +167,7 @@
   base:instanced:diffuse_map:normal_map
   base:instanced:diffuse_map:normal_map:static_lighting
   base:instanced:diffuse_map:self_illumination_map
+  base:instanced:diffuse_map:silhouette:silhouette_decals_group_level:static_lighting
   base:instanced:diffuse_map:static_lighting
   base:instanced:jittered_transparency
   base:instanced:self_illumination_map
@@ -366,7 +368,7 @@
   spot_light_debug_lights:skin
   spot_light_debug_lights:skin:shadow_mapping
 
-### b4d3a1fda591b2a4   core/rendering/mobile_renderer   (412 names)
+### b4d3a1fda591b2a4   core/rendering/mobile_renderer   (414 names)
 ------------------------------------------------------------------------------
   ao_cone_trace
   ao_integrator
@@ -508,6 +510,7 @@
   base:diffuse_map:static_lighting
   base:double_sided
   base:instanced
+  base:instanced:deferred_decals_group_floor:diffuse_map:material_map
   base:instanced:deferred_decals_group_floor:diffuse_map:normal_map
   base:instanced:deferred_decals_group_level
   base:instanced:deferred_decals_group_level:diffuse_map
@@ -524,6 +527,7 @@
   base:instanced:diffuse_map:normal_map
   base:instanced:diffuse_map:normal_map:static_lighting
   base:instanced:diffuse_map:self_illumination_map
+  base:instanced:diffuse_map:silhouette:silhouette_decals_group_level:static_lighting
   base:instanced:diffuse_map:static_lighting
   base:instanced:jittered_transparency
   base:instanced:self_illumination_map
@@ -781,7 +785,7 @@
   vo_ssao:ssao_hq
   vo_ssao:ssao_lq
 
-### 1a9c33dcd0301dfd   core/rendering/renderer   (523 names)
+### 1a9c33dcd0301dfd   core/rendering/renderer   (525 names)
 ------------------------------------------------------------------------------
   action
   additive:diffuse_map
@@ -925,6 +929,7 @@
   base:diffuse_map:static_lighting
   base:double_sided
   base:instanced
+  base:instanced:deferred_decals_group_floor:diffuse_map:material_map
   base:instanced:deferred_decals_group_floor:diffuse_map:normal_map
   base:instanced:deferred_decals_group_level
   base:instanced:deferred_decals_group_level:diffuse_map
@@ -941,6 +946,7 @@
   base:instanced:diffuse_map:normal_map
   base:instanced:diffuse_map:normal_map:static_lighting
   base:instanced:diffuse_map:self_illumination_map
+  base:instanced:diffuse_map:silhouette:silhouette_decals_group_level:static_lighting
   base:instanced:diffuse_map:static_lighting
   base:instanced:jittered_transparency
   base:instanced:self_illumination_map
@@ -9902,7 +9908,7 @@
 ------------------------------------------------------------------------------
   audio/heroes_necromagus
 
-### 40d0e0479ffe0c4c   resource_packages/heroes/necromagus_base   (157 names)
+### 40d0e0479ffe0c4c   resource_packages/heroes/necromagus_base   (158 names)
 ------------------------------------------------------------------------------
   characters/avatar_base
   characters/avatar_necromagus/animation/ability_summon
@@ -9928,6 +9934,7 @@
   characters/avatar_necromagus/animation/charselect_01_directional_right
   characters/avatar_necromagus/animation/charselect_01_directional_up
   characters/avatar_necromagus/animation/colosseum_profile
+  characters/avatar_necromagus/animation/colosseum_profile_alt1
   characters/avatar_necromagus/animation/crank_turn
   characters/avatar_necromagus/animation/crank_turn_idle
   characters/avatar_necromagus/animation/dash_backward

@@ -10,6 +10,12 @@ and which hashes are they" is one grep away:
     modules/d01_crypt/resources 0164ad48615ba9ed  texture         12       9  123456
     ... and the hashes themselves in the last column, space separated.
 
+`--by-hash` writes the flat counterpart instead,
+`bundle_manifest/13_missing_by_hash.tsv`: two columns, `hash<TAB>under`, one row per
+(hash, package) placement. That is the shape for "I have a hash, where does it live" -
+a hash can be under several bundles (the three `core/rendering/*` shader libraries
+share most of their holes), and a hash listed twice inside one bundle appears once.
+
 A row counts as missing exactly the way the sweeps count it - the catalogue's `name`
 column is empty *and* `resource_name_overlay.json` has no name for the hash - which is the
 same rule as `../hashcracker/tools/build_targets.py`, so the totals here
@@ -34,6 +40,9 @@ CATALOGUE = MANIFEST / "04_bundle_resources.csv"
 OVERLAY = HERE.parent / "Data" / "resource_name_overlay.json"
 OUT = MANIFEST / "11_missing_by_bundle.tsv"
 HEADER = ["package", "bundle", "type", "missing_rows", "missing_hashes", "bytes", "hashes"]
+# the flat counterpart: one row per (missing hash, what it is under)
+OUT_BY_HASH = MANIFEST / "13_missing_by_hash.tsv"
+HEADER_BY_HASH = ["hash", "under"]
 
 
 def missing_rows():
@@ -85,17 +94,54 @@ def write_missing_by_bundle(path=OUT, stream=None):
     return len(groups), rows, hashes
 
 
+def write_missing_by_hash(path=OUT_BY_HASH, stream=None):
+    """Flat lookup: one row per (missing hash, the container it is under).
+
+    `under` is the *package path* - the readable name of the bundle the resource
+    ships in - because that is the answer to "where does this thing live", and
+    the question "what is it" is a different file's (`10_unresolved_master.tsv`
+    carries the type, the size and the referrer counts one row per hash, and
+    `11_missing_by_bundle.tsv` groups the same set by package + bundle + type).
+
+    One hash can be under several bundles, which is the point of a flat view:
+    `core/rendering/renderer`, `core/rendering/mobile_renderer` and
+    `core/rendering/emulate_renderer` share most of their shader_library holes,
+    so a hash recovered for one is recovered for all three.  Duplicate rows
+    (same hash, same package, listed twice inside one bundle) collapse.
+
+    Returns (rows, distinct hashes).
+    """
+    pairs = sorted({(r["hash"], r["package"]) for r in missing_rows()})
+    out = stream or path.open("w", newline="", encoding="utf-8")
+    try:
+        w = csv.writer(out, delimiter="\t", lineterminator="\n")
+        w.writerow(HEADER_BY_HASH)
+        for h, package in pairs:
+            w.writerow([h, package])
+    finally:
+        if stream is None:
+            out.close()
+    return len(pairs), len({h for h, _ in pairs})
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--stdout", action="store_true")
+    ap.add_argument("--by-hash", action="store_true",
+                    help="write the flat hash -> under view instead (13_missing_by_hash.tsv)")
     args = ap.parse_args()
+    import sys
+    if args.by_hash:
+        rows, hashes = write_missing_by_hash(stream=sys.stdout if args.stdout else None)
+        print(f"{rows} (hash, package) rows  {hashes} distinct hashes  -> {OUT_BY_HASH}",
+              file=sys.stderr)
+        return
     if args.stdout:
-        import sys
         n, rows, hashes = write_missing_by_bundle(stream=sys.stdout)
     else:
         n, rows, hashes = write_missing_by_bundle()
     print(f"{n} (package, bundle, type) groups  {rows} missing rows  {hashes} distinct hashes"
-          f"  -> {OUT}", file=__import__("sys").stderr)
+          f"  -> {OUT}", file=sys.stderr)
 
 
 if __name__ == "__main__":

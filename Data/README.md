@@ -18,7 +18,7 @@ file (a regenerable cache and a set of reference images).
 | --- | --- |
 | `resource_name_overlay.json` | recovered resource names (`hash -> name`); the tooling loads this |
 | `bundle_name_overlay.json` | recovered *bundle* names |
-| `bundle_manifest/` | the resource catalogue: `00_file_tree` ... `12_names_by_bundle` |
+| `bundle_manifest/` | the resource catalogue: `00_file_tree` ... `13_missing_by_hash` |
 | `runtime_units/` | per-level engine capture: one JSON per level - what the running engine reports for each unit's position and rotation. 27 shipped levels, 67,682 units, plus `modules_d01_hub_room_custom_duckomp_room.json` - our own arena, captured after the 9H.36 fix, which reports the authored quaternions exactly. This is what settled the `.level` rotation decode (FINDINGS 9H.6, corrected in 9H.36) and what the manifest is for |
 | `unused_quilt_pieces.txt` | the 231 quilt pieces no shipped layout names, split into **usable if named** and **malformed** - the working list behind the quilt findings (FINDINGS 9H.8/9H.9) |
 
