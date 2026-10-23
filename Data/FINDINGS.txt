@@ -13766,3 +13766,79 @@ like `additive_<newword>`) or a structural answer - export the remaining six
 bodies and pixel-match them, or decode the texture body itself.  Do not re-run
 these four passes.
 
+================================================================================
+SWEEPER LOG  -  2026-10-23 (4)  -  the shader probe's SLOT BUG, and the size of the space
+================================================================================
+
+THE RUN.  A full shader/renderer battery (`sweeps/shader_full.sh`): probe ->
+size-scoped subsets -> one-flag neighbourhood -> global subsets at depth ->
+wide-vocabulary probe -> the `shader` family.  `shader_library` 119 and `shader`
+36 are what it is aimed at, and the three renderer bundles
+(`core/rendering/renderer`, `.../mobile_renderer`, `.../emulate_renderer`) carry
+91-120 of them each and share most of those holes, so one recovery counts three
+times.  Every stage merges its hits and re-reads the catalogue before the next,
+so each stage's finds are the next stage's vocabulary.
+
+THE SLOT BUG - the 60.16 probe was sweeping a space its own lists cannot fill.
+
+  60.16's shapes were `%t:%f` (technique x token) and `%f:%g` (token x flag).  The
+  first run of the battery reported "fixpoint" after ONE pass with +0, and a
+  control - two REAL chains, `character:enemy` (2 segments) and
+  `base:diffuse_map:normal_map` (3 segments), both hashes being catalogue rows -
+  showed why, and it is not an engine bug:
+
+      character    techniques:1  flags:0  tokens:0
+      base         techniques:1  flags:0  tokens:0
+      enemy        techniques:0  flags:1  tokens:0
+      diffuse_map  techniques:0  flags:1  tokens:0
+      normal_map   techniques:0  flags:1  tokens:0
+
+  The pools do not overlap the way the shapes assume.  `character` is a
+  *technique*, and the tokeniser keeps `character_select_pos01` as ONE token (the
+  token class includes `_`), so the bare word was never pooled; `enemy` and
+  `diffuse_map` are *flags*, and are in no token list either.  So `%t:%f` asked a
+  token position for a flag and `%f:%g` asked a token position for a technique:
+  **6,355,938,498 candidates swept, not one of them reachable.**
+
+  The fix: ONE union list (`words_all` = tokens + flags + techniques + held-chain
+  flags = 352,839 words) for any free position, the flag list for the flag
+  positions.  The controls then match: `%t:%w` -> `character:enemy`,
+  `%t:%g:%w` -> `base:diffuse_map:normal_map`.
+
+  SECOND TRAP, same stage: a repeated slot letter is a BACKREFERENCE, not a second
+  draw (60.18.1).  `%t:%g:%g` is not "technique plus two flags", it is "the same
+  flag twice".  Distinct letters are mandatory - and distinct letters bound to the
+  same file are INDEPENDENT draws (pool^k, repeats allowed), not combinations.
+
+  THIRD, the volume bounds, measured on the box (~2.4 G/s):
+
+      t x w                       81 x 352,839      2.9e7     instant
+      w x x                          352,839^2       1.2e11    ~50 s
+      t x g x w               81 x 111 x 352,839    3.2e9     ~2 s
+      t x g x h x i           81 x 111^3            1.1e8     instant
+      t x g x h x w     81 x 111^2 x 352,839        3.5e11    ~2.5 min
+      t x g x h x i x j       81 x 111^4            1.2e10    ~5 s
+      t x g x h x i x j x k   81 x 111^5            1.4e12    ~10 min
+      t x g x h x i x w 81 x 111^3 x 352,839        3.9e13    ~4 HOURS   <- never
+
+  which is 60.14's 1e13-1e18 blow-up reappearing inside a single pattern.  So the
+  wide list gets at most ONE free position, chains of 5+ flags are swept from the
+  flag pool alone, and the deep end belongs to `scripts/hunt_shader_subsets.py`
+  (size band -> technique, that technique's count/size table -> flag count).
+
+  `generators/shader_chains.py` is not the lever any more either: over today's
+  vocabulary it writes a 3.85-5.5 GB candidate file - which is exactly why the
+  size-scoped hunter was written - and generating it pinned a workstation until it
+  was killed.  Heavier still is not better.
+
+  This is the fifth instance this session of one lesson (60.16, the export corpus,
+  the relic_units mutate, the three `HC.parent.parent` paths): the sweep was
+  healthy and the SPACE was wrong.  The control is what tells the two apart, so
+  every stage here keeps its own.
+
+  (Also recorded: a diagnostic left running by a tool timeout held the box's GPU
+  at 100% on a four-hour job while the real run queued behind it, and a `pkill`
+  with an unbracketed pattern matched the calling shell - the README's own
+  warning, for the third time in one session.  Bracket every pattern; kill the
+  diagnostics before launching the real thing.)
+
