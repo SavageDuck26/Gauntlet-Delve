@@ -11,10 +11,11 @@ and which hashes are they" is one grep away:
     ... and the hashes themselves in the last column, space separated.
 
 `--by-hash` writes the flat counterpart instead,
-`bundle_manifest/13_missing_by_hash.tsv`: two columns, `hash<TAB>under`, one row per
-(hash, package) placement. That is the shape for "I have a hash, where does it live" -
-a hash can be under several bundles (the three `core/rendering/*` shader libraries
-share most of their holes), and a hash listed twice inside one bundle appears once.
+`bundle_manifest/13_missing_by_hash.tsv`: two columns, `hash<TAB>under`, sorted by
+package and then by hash - one row per (hash, package) placement. That is the shape for
+"I have a hash, where does it live" (and for reading a bundle's remaining holes straight
+down the file): a hash can be under several bundles (the three `core/rendering/*` shader
+libraries share most of their holes) and a hash listed twice inside one bundle appears once.
 
 A row counts as missing exactly the way the sweeps count it - the catalogue's `name`
 column is empty *and* `resource_name_overlay.json` has no name for the hash - which is the
@@ -109,19 +110,22 @@ def write_missing_by_hash(path=OUT_BY_HASH, stream=None):
     so a hash recovered for one is recovered for all three.  Duplicate rows
     (same hash, same package, listed twice inside one bundle) collapse.
 
+    Ordered alphabetically by `under`, then by hash, so every bundle's holes sit
+    together and reading down the file is reading the work list per bundle.
+
     Returns (rows, distinct hashes).
     """
-    pairs = sorted({(r["hash"], r["package"]) for r in missing_rows()})
+    pairs = sorted({(r["package"], r["hash"]) for r in missing_rows()})
     out = stream or path.open("w", newline="", encoding="utf-8")
     try:
         w = csv.writer(out, delimiter="\t", lineterminator="\n")
         w.writerow(HEADER_BY_HASH)
-        for h, package in pairs:
+        for package, h in pairs:          # alphabetical by package, then by hash
             w.writerow([h, package])
     finally:
         if stream is None:
             out.close()
-    return len(pairs), len({h for h, _ in pairs})
+    return len(pairs), len({h for _, h in pairs})
 
 
 def main():
