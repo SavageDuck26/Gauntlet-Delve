@@ -13694,3 +13694,75 @@ than lexical: name them from a *body* rather than from a convention - the
 size/twin route (`tools/anim_twin_by_size.py`, `tools/twin_by_refs.py`) or the
 animation decode.  Recorded so the next session does not re-run these four.
 
+================================================================================
+SWEEPER LOG  -  2026-10-23 (3)  -  relic_units: 14 hashes, four passes, all negative
+================================================================================
+
+THE TARGET.  `resource_packages/relic_units` (bundle 8f2f35367ac8cfd3) carries 15
+unresolved rows / 14 distinct hashes - the smallest coherent hole in the
+catalogue: **texture 10, animation 2, material 1, particles 1, shader 1**.  The
+material and the particles share one hash (`4362850ace9fcda9` is both, referenced
+by `equipment/necromagus/weapon01`).  None of the 14 appeared anywhere in this
+document, so none of this had been tried.
+
+PASS 1 - MUTATE, as asked.  Seeds = the known resources that DRAW each missing
+one (87 referrers, from `work/refs_*.json`) plus every name the bundle ships
+(1,497), then every leaf *prefix* of those (2,258 - mutate cannot delete a token,
+so `effects/hit_gib_red_diff` is only reachable from a seed `effects/hit_gib_red`),
+with `data/suffixes.txt` (it does carry `_diff`, `_norm`, `_spec`, `_glow`,
+`_mask`, `_emissive`) and a 448-token pool.  2.5 s, 0 hits - and the zero is
+control-verified, all seven shape controls matched:
+
+    effects/relic_golden_feather_cast_diff        suffix swap from a referrer
+    effects/hit_gib_red_diff                      suffix swap from a PREFIX seed
+    gameobjects/relics/vampire_heart_mask         prefix seed + map suffix
+    gameobjects/relics/vampire_heart_ring_glow    token append
+    effects/meshes/spiral_1_blue                  token append
+    effects/hit_gib_red_vertical_norm             suffix swap
+
+PASS 2 - THE DIRECTORY SLOT.  `mutate` PINS the directory, so it cannot ask "is
+this the same stem under a *different* directory?" - which the weak referrer
+twins below make the obvious next question.  `crack %d/%l` and `%d/%l%s` over the
+372 known texture directories x 3,683 known texture/material stems x 258
+suffixes = 354,849,684 candidates, 0 hits.  Controls `props/d01_common/
+colosseum_banner_01_norm` and `effects/meshes/sphere_purple_diff` matched.
+
+PASS 3 - THE VOCABULARY GAP (the shape of 60.16).  The pixel twins below say the
+family is `effects/textures/additive_*`, so the word space was widened: every
+token appearing in any `effects/` name (593) plus every word in the strings pool
+(6,882), crossed into `additive_`, `additive_glow_`, `additive_fire_`,
+`additive_beam_` stems and their `_01`/`_02` forms (43,489 stems) x all 372
+directories x 258 suffixes = **4,190,078,172 candidates in 5.6 s** (761 M/s on
+the local RX 6600 XT), 0 hits.  Controls `effects/textures/additive_blob`,
+`effects/textures/additive_glow_spikey_02` and `props/d01_common/
+additive_fire_cloud` all matched.
+
+THE STRUCTURAL EVIDENCE (`tools/twin_by_image.py`; the export holds 478 named
+PNGs against 101 unresolved texture bodies)
+
+  * **referrer-graph twins are weak for all ten** - best Jaccard 0.33, and that
+    best match is the referrer itself.  These are not "the thing that draws them,
+    respelled", which is why every referrer-seeded shape in pass 1 was empty.
+  * **pixel twins**, for the four whose bodies the export decoded:
+
+        0cdf3e987c3436ef  128x128  0.0536  blocks/d01_lava/lavastruct_swatch_diff
+                                          then effects/textures/additive_glow_spikey
+      2a1f2b611987d3e1  256x256  0.0927  effects/textures/rb_fire_ring
+      3bebb49a6936541b  128x128  0.1096  effects/textures/additive_blob
+      3ea8548ed96c6986  256x256  0.0192  skybox_black / additive_sparkle_cloud (flat)
+
+    so the family is the authored additive VFX word list - but read the distances
+    as FAMILY hints and never as names: a known resolved texture
+    (`blocks/d01_lava/lavastruct_goat_satan_statue_norm`) matches a complete
+    stranger at 0.0208 as well, because at 48x48 every flat map looks alike.
+  * **six of the ten have no exported body** at all (only four of the ten appear
+    in `view/png/_unresolved/texture`), so half cannot be pixel-matched even in
+    principle until the export is re-run.
+
+CONCLUSION.  The names are not any stem we hold, under any directory we know,
+with any map suffix: ~4.5e9 candidates over three widening passes, every shape
+control-verified.  What is left is a **word we do not hold** (an authored VFX name
+like `additive_<newword>`) or a structural answer - export the remaining six
+bodies and pixel-match them, or decode the texture body itself.  Do not re-run
+these four passes.
+
