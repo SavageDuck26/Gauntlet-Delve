@@ -1,4 +1,4 @@
-14,026 names in 75 bundles, alphabetical within each (generated 2026-10-23 18:23)
+14,032 names in 75 bundles, alphabetical within each (generated 2026-10-23 18:28)
 
 ### 44bcc04093e5c506   core/editor_slave/level_editor/baked_lighting   (1 name)
 ------------------------------------------------------------------------------
@@ -8,7 +8,7 @@
 ------------------------------------------------------------------------------
   core/editor_slave/level_editor/terrain_editor
 
-### 8cbde06d754ef613   core/rendering/emulate_renderer   (359 names)
+### 8cbde06d754ef613   core/rendering/emulate_renderer   (361 names)
 ------------------------------------------------------------------------------
   ao_cone_trace
   ao_integrator
@@ -152,6 +152,8 @@
   base:double_sided
   base:instanced
   base:instanced:colored_specular:diffuse_map
+  base:instanced:colored_specular:diffuse_map:normal_map
+  base:instanced:colored_specular:diffuse_map:self_illumination_map
   base:instanced:deferred_decals_group_floor:diffuse_map:material_map
   base:instanced:deferred_decals_group_floor:diffuse_map:normal_map
   base:instanced:deferred_decals_group_level
@@ -370,7 +372,7 @@
   spot_light_debug_lights:skin
   spot_light_debug_lights:skin:shadow_mapping
 
-### b4d3a1fda591b2a4   core/rendering/mobile_renderer   (417 names)
+### b4d3a1fda591b2a4   core/rendering/mobile_renderer   (419 names)
 ------------------------------------------------------------------------------
   ao_cone_trace
   ao_integrator
@@ -514,6 +516,8 @@
   base:double_sided
   base:instanced
   base:instanced:colored_specular:diffuse_map
+  base:instanced:colored_specular:diffuse_map:normal_map
+  base:instanced:colored_specular:diffuse_map:self_illumination_map
   base:instanced:deferred_decals_group_floor:diffuse_map:material_map
   base:instanced:deferred_decals_group_floor:diffuse_map:normal_map
   base:instanced:deferred_decals_group_level
@@ -790,7 +794,7 @@
   vo_ssao:ssao_hq
   vo_ssao:ssao_lq
 
-### 1a9c33dcd0301dfd   core/rendering/renderer   (530 names)
+### 1a9c33dcd0301dfd   core/rendering/renderer   (532 names)
 ------------------------------------------------------------------------------
   action
   additive:diffuse_map
@@ -936,6 +940,8 @@
   base:double_sided
   base:instanced
   base:instanced:colored_specular:diffuse_map
+  base:instanced:colored_specular:diffuse_map:normal_map
+  base:instanced:colored_specular:diffuse_map:self_illumination_map
   base:instanced:deferred_decals_group_floor:diffuse_map:material_map
   base:instanced:deferred_decals_group_floor:diffuse_map:normal_map
   base:instanced:deferred_decals_group_level

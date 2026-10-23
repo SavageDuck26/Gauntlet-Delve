@@ -6360,3 +6360,5 @@ d82818735ba6fdf2	tone_mapping:hdr:dust
 b014597629df4899	base:instanced:colored_specular:diffuse_map
 77899b4e9aa2e014	base:diffuse_map:static_lighting:instanced
 57512ced7c2cba26	decal_projector:deferred_decals_group_floor:emissive_map:normal_aware
+36d71f0a0a7cdd5a	base:instanced:colored_specular:diffuse_map:normal_map
+b14b62c0f838a27b	base:instanced:colored_specular:diffuse_map:self_illumination_map
