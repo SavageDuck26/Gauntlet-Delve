@@ -6969,5 +6969,8 @@
   "e0c5e1dff86bf2c6": "base:instanced:deferred_decals_group_level:diffuse_map:fade_to_black_z_pos:normal_map",
   "782b3bcdbcacfc4d": "base:instanced:deferred_decals_group_other:diffuse_map:double_sided:one_bit_alpha",
   "776a59857034ba42": "base:instanced:deferred_decals_group_prop:diffuse_map:one_bit_alpha:self_illumination_map",
-  "42f82e1cc8e8edcf": "base:instanced:colored_specular:diffuse_map:material_tint_rgb:static_lighting"
+  "42f82e1cc8e8edcf": "base:instanced:colored_specular:diffuse_map:material_tint_rgb:static_lighting",
+  "08f154d1b6f24e6f": "base:instanced:diffuse_map:material_tint_rgb:silhouette:silhouette_decals_group_level:static_lighting",
+  "37dd077b2b459502": "base:instanced:diffuse_map:material_tint_rgb:normal_map:silhouette:silhouette_decals_group_level:static_lighting",
+  "f82ccc528aa9bf20": "base:instanced:diffuse_map:material_tint_rgb:normal_map:one_bit_alpha:silhouette:silhouette_decals_group_level:static_lighting"
 }

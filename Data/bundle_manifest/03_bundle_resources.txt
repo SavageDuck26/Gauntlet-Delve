@@ -4283,7 +4283,7 @@ BUNDLE 1a9c33dcd0301dfd   (core/rendering/renderer)
    25 shader_library           e5ee32a477239a93   60e7d68b9b06a034         2952       2952 filter:downsample_4x4
    26 shader_library           e5ee32a477239a93   7ee4e2bcd2c24c91       111187     111187 base:diffuse_map:self_illumination_map:self_illumination_multiplier_map:silhouette:silhouette_decals_group_level:static_lighting
    27 shader_library           e5ee32a477239a93   25b8d2f89afbacc5        75511      75511 base:deferred_decals_group_floor:deferred_decals_group_level:deferred_decals_group_prop:diffuse_map:instanced:normal_map
-   28 shader_library           e5ee32a477239a93   37dd077b2b459502       114463     114463 <unresolved>
+   28 shader_library           e5ee32a477239a93   37dd077b2b459502       114463     114463 base:instanced:diffuse_map:material_tint_rgb:normal_map:silhouette:silhouette_decals_group_level:static_lighting
    29 shader_library           e5ee32a477239a93   4679be30f35ebccd        17167      17167 <unresolved>
    30 shader_library_group     9e5c3cc74575aeb5   cc5f6a94119efb7c           16         16 core/rendering/shadow
    31 shader_library           e5ee32a477239a93   49a2bab9f04a738e         5143       5143 dof_apply
@@ -4353,7 +4353,7 @@ BUNDLE 1a9c33dcd0301dfd   (core/rendering/renderer)
    95 shader_library           e5ee32a477239a93   74f457a7480cf342        16958      16958 <unresolved>
    96 shader_library           e5ee32a477239a93   0b10bab9a24e7fc7        19430      19430 billboard:blend_additive:diffuse_map:external_rotation:pivot:soft_particles:tangent_locked:vertex_color
    97 shader_library           e5ee32a477239a93   74e3f4e72e4a5b12        22042      22042 billboard:blend_additive:diffuse_map:pivot:rotation:soft_particles:uv_animation:vertex_color
-   98 shader_library           e5ee32a477239a93   f82ccc528aa9bf20       116379     116379 <unresolved>
+   98 shader_library           e5ee32a477239a93   f82ccc528aa9bf20       116379     116379 base:instanced:diffuse_map:material_tint_rgb:normal_map:one_bit_alpha:silhouette:silhouette_decals_group_level:static_lighting
    99 shader_library           e5ee32a477239a93   41fc9498a7ea8eaf        23738      23738 billboard:blend_additive:diffuse_map:tangent_locked:uv_animation:vertex_color
   100 shader_library           e5ee32a477239a93   1d4ac1f24aadf057        21761      21761 <unresolved>
   101 shader_library           e5ee32a477239a93   502ec68f5b6cb505        83099      83099 base:deferred_decals_group_prop:diffuse_map:normal_map:one_bit_alpha:static_lighting
@@ -4509,7 +4509,7 @@ BUNDLE 1a9c33dcd0301dfd   (core/rendering/renderer)
   251 shader_library           e5ee32a477239a93   7221dabf788ca5e2        20069      20069 billboard:diffuse_map:disable_lighting:one_bit_alpha:rotation:uv_animation:vertex_color
   252 shader_library_group     9e5c3cc74575aeb5   703b38a8af937f83           16         16 core/rendering/healthbar
   253 shader_library           e5ee32a477239a93   e92d1ab1cbf5a21a         5006       5006 ao_source
-  254 shader_library           e5ee32a477239a93   08f154d1b6f24e6f       110951     110951 <unresolved>
+  254 shader_library           e5ee32a477239a93   08f154d1b6f24e6f       110951     110951 base:instanced:diffuse_map:material_tint_rgb:silhouette:silhouette_decals_group_level:static_lighting
   255 shader_library           e5ee32a477239a93   197d65ce58670eef        18202      18202 billboard:blend_additive:diffuse_map:uv_animation:vertex_color
   256 shader_library_group     9e5c3cc74575aeb5   0a8cff74bc6bd0cd           16         16 core/rendering/light_bake
   257 shader_library           e5ee32a477239a93   3259054d49fa7479        89831      89831 base:colored_specular:diffuse_map:self_illumination_map:self_illumination_multiplier_map:static_lighting
@@ -12313,7 +12313,7 @@ BUNDLE 8cbde06d754ef613   (core/rendering/emulate_renderer)
   120 shader_library           e5ee32a477239a93   9ff3e8c87b6a6ce0       100859     100859 <unresolved>
   121 shader_library           e5ee32a477239a93   7ff6d19708569197        47361      47361 billboard:diffuse_map:soft_particles:vertex_color
   122 shader_library           e5ee32a477239a93   bc0ab591ea9dea9c         4083       4083 spot_light_debug_lights
-  123 shader_library           e5ee32a477239a93   37dd077b2b459502       114463     114463 <unresolved>
+  123 shader_library           e5ee32a477239a93   37dd077b2b459502       114463     114463 base:instanced:diffuse_map:material_tint_rgb:normal_map:silhouette:silhouette_decals_group_level:static_lighting
   124 shader_library           e5ee32a477239a93   b014597629df4899        72799      72799 base:instanced:colored_specular:diffuse_map
   125 shader_library           e5ee32a477239a93   1ea7d1456d957344        16989      16989 billboard:diffuse_map:disable_lighting:soft_particles
   126 shader_library           e5ee32a477239a93   2ebffebe2fe25769        43321      43321 billboard:external_rotation:vertex_color
@@ -12326,7 +12326,7 @@ BUNDLE 8cbde06d754ef613   (core/rendering/emulate_renderer)
   133 shader_library           e5ee32a477239a93   746a5ab0c09dcfd7         5866       5866 gui:depth_test_enabled:diffuse_map:one_bit_alpha
   134 shader_library           e5ee32a477239a93   7fc597554d7bcbc8        19942      19942 billboard:blend_additive:diffuse_map:pivot:rotation:uv_animation:vertex_color
   135 shader_library           e5ee32a477239a93   0aa47ee7ae2c4cd8        79475      79475 base:deferred_decals_group_prop:diffuse_map:skinned_3weights
-  136 shader_library           e5ee32a477239a93   08f154d1b6f24e6f       110951     110951 <unresolved>
+  136 shader_library           e5ee32a477239a93   08f154d1b6f24e6f       110951     110951 base:instanced:diffuse_map:material_tint_rgb:silhouette:silhouette_decals_group_level:static_lighting
   137 shader_library           e5ee32a477239a93   708465850c766b88        70863      70863 base:deferred_decals_group_prop:diffuse_map:normal_map:one_bit_alpha
   138 shader_library           e5ee32a477239a93   0fb07b9ed2823057        18377      18377 billboard:diffuse_map:disable_lighting:external_rotation:soft_particles:vertex_color
   139 shader_library           e5ee32a477239a93   e92d1ab1cbf5a21a         5006       5006 ao_source
@@ -12475,7 +12475,7 @@ BUNDLE 8cbde06d754ef613   (core/rendering/emulate_renderer)
   282 shader_library           e5ee32a477239a93   95f2ef70c926ed4b         7807       7807 omni_light:skin
   283 shader_library           e5ee32a477239a93   f79a069cfdd5eb30        45489      45489 billboard:diffuse_map:external_rotation:vertex_color
   284 shader_library           e5ee32a477239a93   a6619130d48d762d         9421       9421 skydome:camera_lock_xy:camera_lock_z:diffuse_map
-  285 shader_library           e5ee32a477239a93   f82ccc528aa9bf20       116379     116379 <unresolved>
+  285 shader_library           e5ee32a477239a93   f82ccc528aa9bf20       116379     116379 base:instanced:diffuse_map:material_tint_rgb:normal_map:one_bit_alpha:silhouette:silhouette_decals_group_level:static_lighting
   286 shader_library           e5ee32a477239a93   50cea1c53c3dc195        71999      71999 base:deferred_decals_group_other:diffuse_map:instanced
   287 shader_library           e5ee32a477239a93   36d71f0a0a7cdd5a        76303      76303 base:instanced:colored_specular:diffuse_map:normal_map
   288 shader_library           e5ee32a477239a93   dff60edc30a1d475         5761       5761 <unresolved>
@@ -14653,7 +14653,7 @@ BUNDLE b4d3a1fda591b2a4   (core/rendering/mobile_renderer)
    15 shader_library           e5ee32a477239a93   bc0ab591ea9dea9c         4083       4083 spot_light_debug_lights
    16 shader_library           e5ee32a477239a93   c5ef731de0e5c0e9         2931       2931 nv_dof_tridiagonal_fill:direction_x
    17 shader_library           e5ee32a477239a93   b30f413c35670e44         8022       8022 omni_light:shadow_mapping
-   18 shader_library           e5ee32a477239a93   08f154d1b6f24e6f       110951     110951 <unresolved>
+   18 shader_library           e5ee32a477239a93   08f154d1b6f24e6f       110951     110951 base:instanced:diffuse_map:material_tint_rgb:silhouette:silhouette_decals_group_level:static_lighting
    19 shader_library           e5ee32a477239a93   c4a337f01fa43489        78655      78655 base:jittered_transparency:skinned_3weights
    20 shader_library           e5ee32a477239a93   7c4f6eb5077b0929        96667      96667 <unresolved>
    21 shader_library           e5ee32a477239a93   b70ac36bf1a82ff5         4224       4224 filter:gaussian_blur_13tap
@@ -14896,7 +14896,7 @@ BUNDLE b4d3a1fda591b2a4   (core/rendering/mobile_renderer)
   258 shader_library           e5ee32a477239a93   11bf0dbf40951969        70035      70035 base:instanced:deferred_decals_group_level
   259 shader_library           e5ee32a477239a93   061731591c43589d        70555      70555 base:deferred_decals_group_prop:diffuse_map:self_illumination_map
   260 shader_library           e5ee32a477239a93   c78990e9b00a7f31        21664      21664 <unresolved>
-  261 shader_library           e5ee32a477239a93   f82ccc528aa9bf20       116379     116379 <unresolved>
+  261 shader_library           e5ee32a477239a93   f82ccc528aa9bf20       116379     116379 base:instanced:diffuse_map:material_tint_rgb:normal_map:one_bit_alpha:silhouette:silhouette_decals_group_level:static_lighting
   262 shader_library           e5ee32a477239a93   2408a6f169cf26a8        22530      22530 billboard:blend_additive:diffuse_map:rotation:tangent_locked:vertex_color
   263 shader_library           e5ee32a477239a93   2a2b90a8aeec1a4d        69987      69987 base:diffuse_map:double_sided:normal_map
   264 shader_library           e5ee32a477239a93   a6b0ef377f7e370c        46029      46029 billboard:diffuse_map:pivot:vertex_color
@@ -14906,7 +14906,7 @@ BUNDLE b4d3a1fda591b2a4   (core/rendering/mobile_renderer)
   268 shader_library           e5ee32a477239a93   17929f7ac8a600bc        69631      69631 base:detail_normal_map:normal_map
   269 shader_library           e5ee32a477239a93   abf2374b2ca6c99f         3932       3932 line_object
   270 shader_library           e5ee32a477239a93   0afc227e7dec108f        66587      66587 base:deferred_decals_group_other:diffuse_map
-  271 shader_library           e5ee32a477239a93   37dd077b2b459502       114463     114463 <unresolved>
+  271 shader_library           e5ee32a477239a93   37dd077b2b459502       114463     114463 base:instanced:diffuse_map:material_tint_rgb:normal_map:silhouette:silhouette_decals_group_level:static_lighting
   272 shader_library           e5ee32a477239a93   38e03a3970b00ef5        47173      47173 billboard:diffuse_map:one_bit_alpha:uv_animation:vertex_color
   273 shader_library           e5ee32a477239a93   7ff6d19708569197        47361      47361 billboard:diffuse_map:soft_particles:vertex_color
   274 shader_library           e5ee32a477239a93   4655b83f27ca46ab        83443      83443 base:diffuse_map:self_illumination_map:skinned_3weights

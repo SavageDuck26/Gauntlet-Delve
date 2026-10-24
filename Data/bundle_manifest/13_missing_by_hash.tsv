@@ -1,7 +1,6 @@
 hash	under
 06a9bb467063b520	core/rendering/emulate_renderer
 07e9b8ca0a12cac0	core/rendering/emulate_renderer
-08f154d1b6f24e6f	core/rendering/emulate_renderer
 0c12ffc6f896fdf7	core/rendering/emulate_renderer
 0de43613efbfbb5c	core/rendering/emulate_renderer
 149a32ff6550050d	core/rendering/emulate_renderer
@@ -14,7 +13,6 @@ hash	under
 2a08ca505d4aefc7	core/rendering/emulate_renderer
 3014b18067cb6f45	core/rendering/emulate_renderer
 31d011444108a032	core/rendering/emulate_renderer
-37dd077b2b459502	core/rendering/emulate_renderer
 3f290d77265464e6	core/rendering/emulate_renderer
 3f61cba4a77255a3	core/rendering/emulate_renderer
 45f2f16311542b80	core/rendering/emulate_renderer
@@ -79,12 +77,10 @@ e9bfabf99f005d31	core/rendering/emulate_renderer
 eb583a6a68d2534b	core/rendering/emulate_renderer
 ecc31b344183a906	core/rendering/emulate_renderer
 f5353d7b5a9281b5	core/rendering/emulate_renderer
-f82ccc528aa9bf20	core/rendering/emulate_renderer
 fa07b0496a367ca7	core/rendering/emulate_renderer
 fd52d22dbcc64f80	core/rendering/emulate_renderer
 06a9bb467063b520	core/rendering/mobile_renderer
 07e9b8ca0a12cac0	core/rendering/mobile_renderer
-08f154d1b6f24e6f	core/rendering/mobile_renderer
 0c12ffc6f896fdf7	core/rendering/mobile_renderer
 0de43613efbfbb5c	core/rendering/mobile_renderer
 149a32ff6550050d	core/rendering/mobile_renderer
@@ -98,7 +94,6 @@ fd52d22dbcc64f80	core/rendering/emulate_renderer
 3014b18067cb6f45	core/rendering/mobile_renderer
 31d011444108a032	core/rendering/mobile_renderer
 35bfa0442ed531bb	core/rendering/mobile_renderer
-37dd077b2b459502	core/rendering/mobile_renderer
 3f290d77265464e6	core/rendering/mobile_renderer
 3f61cba4a77255a3	core/rendering/mobile_renderer
 45f2f16311542b80	core/rendering/mobile_renderer
@@ -164,12 +159,10 @@ e9bfabf99f005d31	core/rendering/mobile_renderer
 eb583a6a68d2534b	core/rendering/mobile_renderer
 ecc31b344183a906	core/rendering/mobile_renderer
 f5353d7b5a9281b5	core/rendering/mobile_renderer
-f82ccc528aa9bf20	core/rendering/mobile_renderer
 fa07b0496a367ca7	core/rendering/mobile_renderer
 fd52d22dbcc64f80	core/rendering/mobile_renderer
 06a9bb467063b520	core/rendering/renderer
 07e9b8ca0a12cac0	core/rendering/renderer
-08f154d1b6f24e6f	core/rendering/renderer
 0bc7041b129145a6	core/rendering/renderer
 0c12ffc6f896fdf7	core/rendering/renderer
 0de43613efbfbb5c	core/rendering/renderer
@@ -187,7 +180,6 @@ fd52d22dbcc64f80	core/rendering/mobile_renderer
 3014b18067cb6f45	core/rendering/renderer
 31d011444108a032	core/rendering/renderer
 35bfa0442ed531bb	core/rendering/renderer
-37dd077b2b459502	core/rendering/renderer
 3acfa133e3d03ba1	core/rendering/renderer
 3f290d77265464e6	core/rendering/renderer
 3f61cba4a77255a3	core/rendering/renderer
@@ -272,7 +264,6 @@ ecc31b344183a906	core/rendering/renderer
 ef7f0e5471c8dcad	core/rendering/renderer
 f32191a09dcb5bb3	core/rendering/renderer
 f5353d7b5a9281b5	core/rendering/renderer
-f82ccc528aa9bf20	core/rendering/renderer
 fa07b0496a367ca7	core/rendering/renderer
 fd52d22dbcc64f80	core/rendering/renderer
 fecc30fb935879ab	core/rendering/renderer
