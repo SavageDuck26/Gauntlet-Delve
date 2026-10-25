@@ -10099,7 +10099,17 @@ FIXPOINT - EXHAUSTED AT EVERY GRANULARITY
   (13,727 Vorbis, 1,436 PCM).  The seven sections are not duplicates in general -
   `heroes_valkyrie` repeats its audio (728 sounds, 362 distinct blobs, max repeat 7)
   while `ef0019e35845e5f0` has 1,239 distinct blobs of 1,239 - so they are variants,
-  not copies, and the semantics are still open.
+  not copies.
+
+  AND THE SECTIONED TABLE IS THE SAME TABLE.  It is **3 header slots followed by one
+  24-byte slot per sound**, whose u64 at +0 is that sound's id - exactly the 71.2
+  record, with three extra slots in front (the structured `(value, count)` pairs).
+  The count is the tell, and it holds on all 60 banks: the slots after the three read
+  as hash-like u64s and their number equals the sounds *per section* (`heroes_elf`
+  124 slots = 3 + 121 ids with 121 sounds in each of 7 sections; the elf bank
+  1d8831952462d4ba 31 = 3 + 28 ids with 28 per section).  So every sound in every
+  bank has an id again: **15,163 rows, 2,789 distinct ids**, and the seven sections
+  of a bank share one id list (they are variants of the same sounds).
 
   71.5 THE TAILS STREAM, AND HOW THEY ARE FOUND.  A sound longer than 32 KiB ships
   as a **32,768-byte head** in the bank - its last Ogg page has EOS clear - and the
@@ -10118,18 +10128,35 @@ FIXPOINT - EXHAUSTED AT EVERY GRANULARITY
   whose page chain breaks before the frame count is reached.
 
   71.6 STILL UNKNOWN.  Three things, each with its evidence:
-    * the sectioned layout's table.  The sounds walk, but the table is not the 71.2
-      records, so **the 37 unnamed banks' sounds have no ids** - and the ids are what
-      an event resolves through, so this is the one worth doing next.
-    * the 4th record field of the standard layout, and what the seven sections mean
-      (`heroes_*` repeat their audio, the unnamed banks do not).
+    * what the sectioned layout's three header slots hold, and what the seven
+      sections mean (`heroes_*` repeat their audio, the unnamed banks do not) - the
+      ids themselves are recovered now (71.4).
+    * the 4th record field of the standard layout: not an offset, not a size, up to
+      8e14 in a 17 MB stream.
     * the 901 sectioned-bank sounds whose stitched page chain breaks early - the
       sections' streams are interleaved in the sidecar, and the rule that orders them
       across a section boundary is not derived yet.  The standard layout has none of
       these (0 short of 3,979 stitched).
-    * the id space: 979 distinct ids from the named banks match **0 of 565**
-      timpani/sound-ish strings in the shipped Lua (and their `play_`/`_01`
-      decorations), so the ids are not event names spelled the obvious way.
+    * the id space.  The 2,789 sound ids are a namespace of their own - **0 of them
+      are catalogue resource hashes** - and these sweeps all returned nothing:
+      11,952 Lua string literals plus 477,847 decorated forms; 1,344,117 depot-harvest
+      strings; 2,106 display-text slugs; entity x word patterns over the slug, anim
+      token and anim leaf vocabularies (60,346,880 candidates); entity x `tokens_big`
+      (80,000) with numbered forms (4,300,800,000 candidates); and 17,636,112
+      candidate strings built from harvest tokens and localisation keys in original
+      case with `.wav`/`.ogg`/`.ugg` extensions.  **Four ids did fall**: all in
+      `audio/game_base`, and all four plaintexts are **UUIDs** -
+      `2a9254e88b26a7c5` is `d8db6e38-e368-43e9-84b1-ded9ce8640bf` (case does not
+      matter, the engine folds first).  So part of the audio content is GUID-keyed;
+      the harvest holds 1,718 UUID strings and only these four match, so the rest of
+      the ids are names or GUIDs from a source we have not scanned (the other two
+      PreSlayer snapshots are the obvious place, and a GUID -> name table would have
+      to come from the editor/config side).
+    * the per-bank id lists for the 2,789 ids are in
+      `hashcracker/data/vocab/targets_timpani_ids.txt` (all of them) and
+      `hashcracker/data/vocab/timpani_ids/<bank>.txt` (one per bank, so a hit says
+      which entity it belongs to).  They must NOT be mixed into the resource targets:
+      a voice-line id is not a resource name, and 71.7's manifest keeps them apart.
 
   71.7 THE TOOLS, AND WHAT THEY PRODUCED.
     * `resource_tools/timpani_tools.py` - `parse_bank` (table), `scan_bank` (walk),

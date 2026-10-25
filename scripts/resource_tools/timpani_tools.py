@@ -215,10 +215,22 @@ def scan_bank(data: bytes) -> Dict[str, Any]:
             pad += 1
         cur += pad
     sections.append(run)
+    # The table before the first sound is one 24-byte slot per sound, and the slot's
+    # u64 at +0 is that sound's id - the SAME slot layout as the single-section banks
+    # (71.2).  In a sectioned bank the seven sections repeat the same id list in order
+    # (heroes_elf: 124 slots = 3 header slots + 121 ids, and 121 sounds per section),
+    # so a sound takes `ids[index % per_section]`; measured on all 60 banks.
+    slots = max(0, (start - 8) // RECORD_SIZE)
+    per_section = sections[0] if sections else len(sounds)
+    ids = [struct.unpack_from("<Q", data, 8 + i * RECORD_SIZE)[0]
+           for i in range(max(0, slots - per_section), slots)] if per_section else []
+    for s in sounds:
+        if ids:
+            s["id"] = f"{ids[s['index'] % len(ids)]:016x}"
     return {"count": len(sounds), "table_size": start, "body_size": len(data),
             "sounds": sounds, "tiling_ok": cur >= len(data) - 4,
             "layout": "single" if section == 0 else f"sectioned({len(sections)})",
-            "sections": sections, "gaps": gaps,
+            "sections": sections, "gaps": gaps, "ids": len(ids),
             "codecs": {c: sum(1 for s in sounds if str(s.get("codec")) == c)
                        for c in sorted({str(s.get("codec", "?")) for s in sounds})}}
 
