@@ -9887,8 +9887,17 @@ FIXPOINT - EXHAUSTED AT EVERY GRANULARITY
   under all 43 techniques (18,216 candidates) - against both the 106 unresolved
   shader_library hashes and the whole 822-hash residual.
 
-  So a body tells you its *technique family* (a `c_billboard` + `particles_*` body is a
-  billboard/particle library) and nothing about its flag set.  That is why the chain work
+  So a body tells you its *technique family* and nothing about its flag set - and the
+  FIRST HALF OF THAT IS EXACT, which matters more than it looks.  `c_<technique>` as a
+  constant-table name appears in the shipped bodies for **`billboard` only**: 117 named
+  bodies contain `c_billboard`, and **all 117 are billboard-technique chains - 100.0%
+  precision** (no other technique's `c_<name>` occurs anywhere in the 488 named bodies).
+  61 of the 106 unresolved shader_library bodies contain it, so those 61 are
+  billboard-technique chains.  That is worth 43x: the shader battery had to skip
+  36,979,063,859,727 (technique, flag-count) combinations because it walked all 43
+  techniques at once (68.3/68.5); pinned to billboard, the same deep space is
+  `billboard:<sorted subset of the 111 global flags>` at k>=5, which the `mutate
+  --chain-depth` mechanism enumerates without a candidate file.  That is why the chain work
   has to come from the grammar and the one-flag neighbourhood, as 47/68/69 did - the
   body is not a shortcut.
 
