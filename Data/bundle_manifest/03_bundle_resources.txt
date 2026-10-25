@@ -756,7 +756,7 @@ BUNDLE 0164ad48615ba9ed   (modules/d01_crypt/resources)
   748 texture                  cd4238c6a0c69e32   6125e34b631f307d        43836      43836 effects/textures/additive_ring_gradient
   749 texture                  cd4238c6a0c69e32   6174e9ddc8387e2e       174908     174908 props/d01_common/ruin_blocks_diff
   750 texture                  cd4238c6a0c69e32   61dcc60e7a046dc0        87540      87540 <unresolved>
-  751 texture                  cd4238c6a0c69e32   625054110b73f071       174908     174908 <unresolved>
+  751 texture                  cd4238c6a0c69e32   625054110b73f071       174908     174908 props/d01_caves/swamp_caverock_stalagmites_02
   752 texture                  cd4238c6a0c69e32   627ae68bc00c8b8c       174932     174932 blocks/d01_lava/lavastruct_borders_02_norm
   753 texture                  cd4238c6a0c69e32   6323af97e61c8cc4        43836      43836 gameobjects/gold/pile_small_arcade
   754 texture                  cd4238c6a0c69e32   634edca4d70d83e0       349684     349684 decals/moss_01
@@ -903,7 +903,7 @@ BUNDLE 0164ad48615ba9ed   (modules/d01_crypt/resources)
   895 texture                  cd4238c6a0c69e32   b986dca98b93213f        87540      87540 decals/crater_01_norm
   896 texture                  cd4238c6a0c69e32   b9dd9b67029c44ef        43836      43836 props/d01_common/barrel_01
   897 texture                  cd4238c6a0c69e32   ba8b767a7105ad46       174908     174908 blocks/d01_lava/lava_waterfall_01_diff
-  898 texture                  cd4238c6a0c69e32   ba97e5bb90fa4d82        43836      43836 <unresolved>
+  898 texture                  cd4238c6a0c69e32   ba97e5bb90fa4d82        43836      43836 props/d01_caves/swamp_caverock_stalagmites_01
   899 texture                  cd4238c6a0c69e32   baab7165e02a1a85       349684     349684 blocks/d01_crypt/crypt_rock_01_norm
   900 texture                  cd4238c6a0c69e32   bbf84befad10b1ba        87540      87540 <unresolved>
   901 texture                  cd4238c6a0c69e32   bc3affeb35036b99       349684     349684 blocks/d01_crypt/crypt_deadgrass_01_diff
@@ -2207,7 +2207,7 @@ BUNDLE 07cdebae91f29fae   (modules/menu/resources)
   159 texture                  cd4238c6a0c69e32   608924c71780d9f0       262324     262324 props/d01_common/banner_torn_01_var01_diff
   160 texture                  cd4238c6a0c69e32   6103874cfa9b94a2       349684     349684 blocks/d01_crypt/crypt_pillar_01_norm
   161 texture                  cd4238c6a0c69e32   6174e9ddc8387e2e       174908     174908 props/d01_common/ruin_blocks_diff
-  162 texture                  cd4238c6a0c69e32   625054110b73f071       174908     174908 <unresolved>
+  162 texture                  cd4238c6a0c69e32   625054110b73f071       174908     174908 props/d01_caves/swamp_caverock_stalagmites_02
   163 texture                  cd4238c6a0c69e32   627ae68bc00c8b8c       174932     174932 blocks/d01_lava/lavastruct_borders_02_norm
   164 texture                  cd4238c6a0c69e32   634edca4d70d83e0       349684     349684 decals/moss_01
   165 texture                  cd4238c6a0c69e32   643540f3c6b1f5ae       699196     699196 blocks/d01_lava/lavarock_floor_01_diff
@@ -2315,7 +2315,7 @@ BUNDLE 07cdebae91f29fae   (modules/menu/resources)
   267 texture                  cd4238c6a0c69e32   b86c2970db6dedbf       699196     699196 blocks/d01_caves/caves_blacktop_diff
   268 texture                  cd4238c6a0c69e32   b986dca98b93213f        87540      87540 decals/crater_01_norm
   269 texture                  cd4238c6a0c69e32   ba8b767a7105ad46       174908     174908 blocks/d01_lava/lava_waterfall_01_diff
-  270 texture                  cd4238c6a0c69e32   ba97e5bb90fa4d82        43836      43836 <unresolved>
+  270 texture                  cd4238c6a0c69e32   ba97e5bb90fa4d82        43836      43836 props/d01_caves/swamp_caverock_stalagmites_01
   271 texture                  cd4238c6a0c69e32   baab7165e02a1a85       349684     349684 blocks/d01_crypt/crypt_rock_01_norm
   272 texture                  cd4238c6a0c69e32   bc3affeb35036b99       349684     349684 blocks/d01_crypt/crypt_deadgrass_01_diff
   273 texture                  cd4238c6a0c69e32   bcdfc5734badb913       349684     349684 blocks/d01_lava/lavastruct_altar_01_norm
@@ -5383,7 +5383,7 @@ BUNDLE 1bbcb9610a009446   (resource_packages/d01_lava)
   471 texture                  cd4238c6a0c69e32   b56f214b204e7821        11068      11068 characters/cultist_zealot/cultist_zealot_diff
   472 texture                  cd4238c6a0c69e32   b735948db335d816        11068      11068 effects/textures/additive_shockwave_center
   473 texture                  cd4238c6a0c69e32   b7d309566b93616c        11068      11068 characters/demon_melee/demon_melee_diffuse
-  474 texture                  cd4238c6a0c69e32   b7fd674ceadfde35        11068      11068 <unresolved>
+  474 texture                  cd4238c6a0c69e32   b7fd674ceadfde35        11068      11068 textures/character_dissolve
   475 texture                  cd4238c6a0c69e32   be3b7dd76d195167        87540      87540 characters/demon_heavy/demon_heavy_normal
   476 texture                  cd4238c6a0c69e32   bf3b3629ff21b3af          828        828 menu/black
   477 texture                  cd4238c6a0c69e32   c10ba722a58a538a       874004     874004 menu/effects/smoke_scroller_01
@@ -5793,7 +5793,7 @@ BUNDLE 2c8fb6cb55aba416   (resource_packages/heroes/elf_base)
    40 animation                931e336d7646cc26   5605f46e35081344         7490       7490 characters/avatar_elf/animations/bow_move_walk_forward
    41 animation                931e336d7646cc26   566b532fb5ccdf84         3418       3418 characters/avatar_elf/animations/character_select_pos02
    42 animation                931e336d7646cc26   56801ec8cd672fd0         5698       5698 characters/avatar_elf/animations/push_block_idle
-   43 animation                931e336d7646cc26   5703ccb9856b2757        16300      16300 <unresolved>
+   43 animation                931e336d7646cc26   5703ccb9856b2757        16300      16300 characters/avatar_elf/animations/ability_lever_pull
    44 animation                931e336d7646cc26   5b57a1ae9d9e55f9         8836       8836 characters/avatar_elf/animations/carry_dropoff
    45 animation                931e336d7646cc26   5c346fde386999cb         3060       3060 characters/avatar_elf/animations/hit_offset1
    46 animation                931e336d7646cc26   5d4afdb5e2895645        10820      10820 characters/avatar_elf/animations/bow_move_run_forward_right
@@ -7099,7 +7099,7 @@ BUNDLE 3ee1f740a8e57e21   (modules/d01_caves/resources)
   511 texture                  cd4238c6a0c69e32   6103874cfa9b94a2       349684     349684 blocks/d01_crypt/crypt_pillar_01_norm
   512 texture                  cd4238c6a0c69e32   6174e9ddc8387e2e       174908     174908 props/d01_common/ruin_blocks_diff
   513 texture                  cd4238c6a0c69e32   621f871af2bd2750       699196     699196 props/d01_lava/corruption_01_diff
-  514 texture                  cd4238c6a0c69e32   625054110b73f071       174908     174908 <unresolved>
+  514 texture                  cd4238c6a0c69e32   625054110b73f071       174908     174908 props/d01_caves/swamp_caverock_stalagmites_02
   515 texture                  cd4238c6a0c69e32   627ae68bc00c8b8c       174932     174932 blocks/d01_lava/lavastruct_borders_02_norm
   516 texture                  cd4238c6a0c69e32   62b1443e1f165839       174908     174908 props/d01_lava/corruption_small_01_emissive
   517 texture                  cd4238c6a0c69e32   6323af97e61c8cc4        43836      43836 gameobjects/gold/pile_small_arcade
@@ -7243,7 +7243,7 @@ BUNDLE 3ee1f740a8e57e21   (modules/d01_caves/resources)
   655 texture                  cd4238c6a0c69e32   b986dca98b93213f        87540      87540 decals/crater_01_norm
   656 texture                  cd4238c6a0c69e32   b9dd9b67029c44ef        43836      43836 props/d01_common/barrel_01
   657 texture                  cd4238c6a0c69e32   ba8b767a7105ad46       174908     174908 blocks/d01_lava/lava_waterfall_01_diff
-  658 texture                  cd4238c6a0c69e32   ba97e5bb90fa4d82        43836      43836 <unresolved>
+  658 texture                  cd4238c6a0c69e32   ba97e5bb90fa4d82        43836      43836 props/d01_caves/swamp_caverock_stalagmites_01
   659 texture                  cd4238c6a0c69e32   baab7165e02a1a85       349684     349684 blocks/d01_crypt/crypt_rock_01_norm
   660 texture                  cd4238c6a0c69e32   bcdfc5734badb913       349684     349684 blocks/d01_lava/lavastruct_altar_01_norm
   661 texture                  cd4238c6a0c69e32   bcf297896dade0d9       174908     174908 blocks/d01_crypt/crypt_exit_skulldoor_diff
@@ -10769,7 +10769,7 @@ BUNDLE 695b9dc585a733f4   (resource_packages/all_effects)
   983 texture                  cd4238c6a0c69e32   9ee71b333a966b0d          828        828 effects/textures/additive_sparkle
   984 texture                  cd4238c6a0c69e32   9efdd1ba4a009cf2        43836      43836 <unresolved>
   985 texture                  cd4238c6a0c69e32   9f87cdf231ef5056        22004      22004 effects/textures/alpha_liquid_01
-  986 texture                  cd4238c6a0c69e32   a0120a5527d81708        22004      22004 <unresolved>
+  986 texture                  cd4238c6a0c69e32   a0120a5527d81708        22004      22004 effects/textures/rb_disk
   987 texture                  cd4238c6a0c69e32   a4f7561cc4c4233b         1524       1524 effects/textures/alpha_bubble
   988 texture                  cd4238c6a0c69e32   a5384f2ab63906a1        43852      43852 effects/textures/additive_fire_collection
   989 texture                  cd4238c6a0c69e32   a563102d9ea883cc        22004      22004 effects/textures/alpha_liquid_01_norm
@@ -11991,7 +11991,7 @@ BUNDLE 8c75217fc3fad29b   (resource_packages/heroes/wizard_base)
    68 animation                931e336d7646cc26   98638cfaf1a3cd82        16520      16520 <unresolved>
    69 animation                931e336d7646cc26   99dc39a93366bcf7        12300      12300 characters/avatar_wizard/animations/attack_windup
    70 animation                931e336d7646cc26   9f6ed623157b7d04        10942      10942 characters/avatar_wizard/animations/attack_default
-   71 animation                931e336d7646cc26   a0371f2caff16526        18274      18274 <unresolved>
+   71 animation                931e336d7646cc26   a0371f2caff16526        18274      18274 characters/avatar_wizard/animations/ability_lever_pull
    72 animation                931e336d7646cc26   a5625a739ca10189         7802       7802 characters/avatar_wizard/animations/attack_fireball_winddown
    73 animation                931e336d7646cc26   a6ac4879976d63b5        10482      10482 characters/avatar_wizard/animations/push_block
    74 animation                931e336d7646cc26   ab0f41cca37ba97f         5136       5136 characters/avatar_wizard/animations/legs_turn_right30
@@ -15395,7 +15395,7 @@ BUNDLE bd1ab48c3674ac20   (resource_packages/d01_arcade)
    55 animation                931e336d7646cc26   11a330207442f13a         5908       5908 characters/skeleton_warrior/animation/death_right_02
    56 animation                931e336d7646cc26   12d3e1285b4558ca        13748      13748 characters/mummy_risen/animations/spawn
    57 animation                931e336d7646cc26   145fec7b99dd09f0         5186       5186 <unresolved>
-   58 animation                931e336d7646cc26   159e47f3b2f3c453         4562       4562 <unresolved>
+   58 animation                931e336d7646cc26   159e47f3b2f3c453         4562       4562 characters/skeleton_defender/animations/noshield_stagger_back
    59 animation                931e336d7646cc26   162395853f9f340a         1684       1684 <unresolved>
    60 animation                931e336d7646cc26   168972e67ce4a823         4466       4466 characters/skeleton_defender/animations/walk_mid
    61 animation                931e336d7646cc26   16efa715c4a3fe6f         4158       4158 characters/mummy_risen/animations/stagger_left_02
@@ -16589,7 +16589,7 @@ BUNDLE d17420e999bf5431   (resource_packages/d01_crypt)
    58 animation                931e336d7646cc26   11a330207442f13a         5908       5908 characters/skeleton_warrior/animation/death_right_02
    59 animation                931e336d7646cc26   12d3e1285b4558ca        13748      13748 characters/mummy_risen/animations/spawn
    60 animation                931e336d7646cc26   145fec7b99dd09f0         5186       5186 <unresolved>
-   61 animation                931e336d7646cc26   159e47f3b2f3c453         4562       4562 <unresolved>
+   61 animation                931e336d7646cc26   159e47f3b2f3c453         4562       4562 characters/skeleton_defender/animations/noshield_stagger_back
    62 animation                931e336d7646cc26   162395853f9f340a         1684       1684 <unresolved>
    63 animation                931e336d7646cc26   168972e67ce4a823         4466       4466 characters/skeleton_defender/animations/walk_mid
    64 animation                931e336d7646cc26   16efa715c4a3fe6f         4158       4158 characters/mummy_risen/animations/stagger_left_02
@@ -17443,7 +17443,7 @@ BUNDLE d2fac3c70e7333f9   (resource_packages/heroes/valkyrie_base)
    33 animation                931e336d7646cc26   474bdd86c6d5dae1         2800       2800 characters/avatar_valkyrie/animations/tilt_forward
    34 animation                931e336d7646cc26   549eb9d288720671         5490       5490 characters/avatar_valkyrie/animations/carry_idle
    35 animation                931e336d7646cc26   5a2faf4f1a757e97        16372      16372 characters/avatar_valkyrie/animations/spear_knockback_slide
-   36 animation                931e336d7646cc26   5aa309b0e72eed3e        14828      14828 <unresolved>
+   36 animation                931e336d7646cc26   5aa309b0e72eed3e        14828      14828 characters/avatar_valkyrie/animations/ability_lever_pull
    37 animation                931e336d7646cc26   60cae3b1ac633d5a         5808       5808 <unresolved>
    38 animation                931e336d7646cc26   673f01c3995a366d         2600       2600 characters/avatar_valkyrie/animations/death_shockwave
    39 animation                931e336d7646cc26   69014f39bd6e3b09        11872      11872 characters/avatar_valkyrie/animations/shield_bash_02
@@ -18533,7 +18533,7 @@ BUNDLE ec181385e7000cf1   (resource_packages/menu)
   110 texture                  cd4238c6a0c69e32   014b399797549eaa        33388      33388 menu/how_to_play/wizard_fire
   111 texture                  cd4238c6a0c69e32   015e97806f1576ef         1524       1524 <unresolved>
   112 texture                  cd4238c6a0c69e32   0189099a915192ec         2404       2404 hud/controller_icons/shoulder_lb_active
-  113 texture                  cd4238c6a0c69e32   01c96de3c37a4a16         1524       1524 <unresolved>
+  113 texture                  cd4238c6a0c69e32   01c96de3c37a4a16         1524       1524 hud/voice_chatting
   114 texture                  cd4238c6a0c69e32   01d4b1da2fcd59ff       148100     148100 <unresolved>
   115 texture                  cd4238c6a0c69e32   01d6a7f589fe3cbf         1524       1524 menu/scrollbar_up_button
   116 texture                  cd4238c6a0c69e32   02305ac80f264355        43836      43836 achievement_icons/eye_for_an_eye_locked
@@ -19739,7 +19739,7 @@ BUNDLE feec2c9522011d13   (resource_packages/morak)
    61 animation                931e336d7646cc26   13f74c116a7debfe         2132       2132 characters/boss_morak_sword/animations/attack_chop_02_start
    62 animation                931e336d7646cc26   1485ef6dc6afc593         6762       6762 <unresolved>
    63 animation                931e336d7646cc26   152399a90167dd5d         5888       5888 characters/grunt_scavenger/animation/stagger_right
-   64 animation                931e336d7646cc26   159e47f3b2f3c453         4562       4562 <unresolved>
+   64 animation                931e336d7646cc26   159e47f3b2f3c453         4562       4562 characters/skeleton_defender/animations/noshield_stagger_back
    65 animation                931e336d7646cc26   168972e67ce4a823         4466       4466 characters/skeleton_defender/animations/walk_mid
    66 animation                931e336d7646cc26   16efa715c4a3fe6f         4158       4158 characters/mummy_risen/animations/stagger_left_02
    67 animation                931e336d7646cc26   192b87b5dc338434         5506       5506 characters/orc_juggernaut/animations/idle

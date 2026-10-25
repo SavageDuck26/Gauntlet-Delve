@@ -750,7 +750,7 @@ bundle,package_path,index,type,type_hash,name_hash,name,body_size,declared_size,
 0164ad48615ba9ed,modules/d01_crypt/resources,748,texture,cd4238c6a0c69e32,6125e34b631f307d,effects/textures/additive_ring_gradient,43836,43836,0,1
 0164ad48615ba9ed,modules/d01_crypt/resources,749,texture,cd4238c6a0c69e32,6174e9ddc8387e2e,props/d01_common/ruin_blocks_diff,174908,174908,0,1
 0164ad48615ba9ed,modules/d01_crypt/resources,750,texture,cd4238c6a0c69e32,61dcc60e7a046dc0,,87540,87540,0,1
-0164ad48615ba9ed,modules/d01_crypt/resources,751,texture,cd4238c6a0c69e32,625054110b73f071,,174908,174908,0,1
+0164ad48615ba9ed,modules/d01_crypt/resources,751,texture,cd4238c6a0c69e32,625054110b73f071,props/d01_caves/swamp_caverock_stalagmites_02,174908,174908,0,1
 0164ad48615ba9ed,modules/d01_crypt/resources,752,texture,cd4238c6a0c69e32,627ae68bc00c8b8c,blocks/d01_lava/lavastruct_borders_02_norm,174932,174932,0,1
 0164ad48615ba9ed,modules/d01_crypt/resources,753,texture,cd4238c6a0c69e32,6323af97e61c8cc4,gameobjects/gold/pile_small_arcade,43836,43836,0,1
 0164ad48615ba9ed,modules/d01_crypt/resources,754,texture,cd4238c6a0c69e32,634edca4d70d83e0,decals/moss_01,349684,349684,0,1
@@ -897,7 +897,7 @@ bundle,package_path,index,type,type_hash,name_hash,name,body_size,declared_size,
 0164ad48615ba9ed,modules/d01_crypt/resources,895,texture,cd4238c6a0c69e32,b986dca98b93213f,decals/crater_01_norm,87540,87540,0,1
 0164ad48615ba9ed,modules/d01_crypt/resources,896,texture,cd4238c6a0c69e32,b9dd9b67029c44ef,props/d01_common/barrel_01,43836,43836,0,1
 0164ad48615ba9ed,modules/d01_crypt/resources,897,texture,cd4238c6a0c69e32,ba8b767a7105ad46,blocks/d01_lava/lava_waterfall_01_diff,174908,174908,0,1
-0164ad48615ba9ed,modules/d01_crypt/resources,898,texture,cd4238c6a0c69e32,ba97e5bb90fa4d82,,43836,43836,0,1
+0164ad48615ba9ed,modules/d01_crypt/resources,898,texture,cd4238c6a0c69e32,ba97e5bb90fa4d82,props/d01_caves/swamp_caverock_stalagmites_01,43836,43836,0,1
 0164ad48615ba9ed,modules/d01_crypt/resources,899,texture,cd4238c6a0c69e32,baab7165e02a1a85,blocks/d01_crypt/crypt_rock_01_norm,349684,349684,0,1
 0164ad48615ba9ed,modules/d01_crypt/resources,900,texture,cd4238c6a0c69e32,bbf84befad10b1ba,,87540,87540,0,1
 0164ad48615ba9ed,modules/d01_crypt/resources,901,texture,cd4238c6a0c69e32,bc3affeb35036b99,blocks/d01_crypt/crypt_deadgrass_01_diff,349684,349684,0,1
@@ -2185,7 +2185,7 @@ bundle,package_path,index,type,type_hash,name_hash,name,body_size,declared_size,
 07cdebae91f29fae,modules/menu/resources,159,texture,cd4238c6a0c69e32,608924c71780d9f0,props/d01_common/banner_torn_01_var01_diff,262324,262324,0,1
 07cdebae91f29fae,modules/menu/resources,160,texture,cd4238c6a0c69e32,6103874cfa9b94a2,blocks/d01_crypt/crypt_pillar_01_norm,349684,349684,0,1
 07cdebae91f29fae,modules/menu/resources,161,texture,cd4238c6a0c69e32,6174e9ddc8387e2e,props/d01_common/ruin_blocks_diff,174908,174908,0,1
-07cdebae91f29fae,modules/menu/resources,162,texture,cd4238c6a0c69e32,625054110b73f071,,174908,174908,0,1
+07cdebae91f29fae,modules/menu/resources,162,texture,cd4238c6a0c69e32,625054110b73f071,props/d01_caves/swamp_caverock_stalagmites_02,174908,174908,0,1
 07cdebae91f29fae,modules/menu/resources,163,texture,cd4238c6a0c69e32,627ae68bc00c8b8c,blocks/d01_lava/lavastruct_borders_02_norm,174932,174932,0,1
 07cdebae91f29fae,modules/menu/resources,164,texture,cd4238c6a0c69e32,634edca4d70d83e0,decals/moss_01,349684,349684,0,1
 07cdebae91f29fae,modules/menu/resources,165,texture,cd4238c6a0c69e32,643540f3c6b1f5ae,blocks/d01_lava/lavarock_floor_01_diff,699196,699196,0,1
@@ -2293,7 +2293,7 @@ bundle,package_path,index,type,type_hash,name_hash,name,body_size,declared_size,
 07cdebae91f29fae,modules/menu/resources,267,texture,cd4238c6a0c69e32,b86c2970db6dedbf,blocks/d01_caves/caves_blacktop_diff,699196,699196,0,1
 07cdebae91f29fae,modules/menu/resources,268,texture,cd4238c6a0c69e32,b986dca98b93213f,decals/crater_01_norm,87540,87540,0,1
 07cdebae91f29fae,modules/menu/resources,269,texture,cd4238c6a0c69e32,ba8b767a7105ad46,blocks/d01_lava/lava_waterfall_01_diff,174908,174908,0,1
-07cdebae91f29fae,modules/menu/resources,270,texture,cd4238c6a0c69e32,ba97e5bb90fa4d82,,43836,43836,0,1
+07cdebae91f29fae,modules/menu/resources,270,texture,cd4238c6a0c69e32,ba97e5bb90fa4d82,props/d01_caves/swamp_caverock_stalagmites_01,43836,43836,0,1
 07cdebae91f29fae,modules/menu/resources,271,texture,cd4238c6a0c69e32,baab7165e02a1a85,blocks/d01_crypt/crypt_rock_01_norm,349684,349684,0,1
 07cdebae91f29fae,modules/menu/resources,272,texture,cd4238c6a0c69e32,bc3affeb35036b99,blocks/d01_crypt/crypt_deadgrass_01_diff,349684,349684,0,1
 07cdebae91f29fae,modules/menu/resources,273,texture,cd4238c6a0c69e32,bcdfc5734badb913,blocks/d01_lava/lavastruct_altar_01_norm,349684,349684,0,1
@@ -5305,7 +5305,7 @@ bundle,package_path,index,type,type_hash,name_hash,name,body_size,declared_size,
 1bbcb9610a009446,resource_packages/d01_lava,471,texture,cd4238c6a0c69e32,b56f214b204e7821,characters/cultist_zealot/cultist_zealot_diff,11068,11068,0,1
 1bbcb9610a009446,resource_packages/d01_lava,472,texture,cd4238c6a0c69e32,b735948db335d816,effects/textures/additive_shockwave_center,11068,11068,0,1
 1bbcb9610a009446,resource_packages/d01_lava,473,texture,cd4238c6a0c69e32,b7d309566b93616c,characters/demon_melee/demon_melee_diffuse,11068,11068,0,1
-1bbcb9610a009446,resource_packages/d01_lava,474,texture,cd4238c6a0c69e32,b7fd674ceadfde35,,11068,11068,0,1
+1bbcb9610a009446,resource_packages/d01_lava,474,texture,cd4238c6a0c69e32,b7fd674ceadfde35,textures/character_dissolve,11068,11068,0,1
 1bbcb9610a009446,resource_packages/d01_lava,475,texture,cd4238c6a0c69e32,be3b7dd76d195167,characters/demon_heavy/demon_heavy_normal,87540,87540,0,1
 1bbcb9610a009446,resource_packages/d01_lava,476,texture,cd4238c6a0c69e32,bf3b3629ff21b3af,menu/black,828,828,0,1
 1bbcb9610a009446,resource_packages/d01_lava,477,texture,cd4238c6a0c69e32,c10ba722a58a538a,menu/effects/smoke_scroller_01,874004,874004,0,1
@@ -5691,7 +5691,7 @@ bundle,package_path,index,type,type_hash,name_hash,name,body_size,declared_size,
 2c8fb6cb55aba416,resource_packages/heroes/elf_base,40,animation,931e336d7646cc26,5605f46e35081344,characters/avatar_elf/animations/bow_move_walk_forward,7490,7490,0,1
 2c8fb6cb55aba416,resource_packages/heroes/elf_base,41,animation,931e336d7646cc26,566b532fb5ccdf84,characters/avatar_elf/animations/character_select_pos02,3418,3418,0,1
 2c8fb6cb55aba416,resource_packages/heroes/elf_base,42,animation,931e336d7646cc26,56801ec8cd672fd0,characters/avatar_elf/animations/push_block_idle,5698,5698,0,1
-2c8fb6cb55aba416,resource_packages/heroes/elf_base,43,animation,931e336d7646cc26,5703ccb9856b2757,,16300,16300,0,1
+2c8fb6cb55aba416,resource_packages/heroes/elf_base,43,animation,931e336d7646cc26,5703ccb9856b2757,characters/avatar_elf/animations/ability_lever_pull,16300,16300,0,1
 2c8fb6cb55aba416,resource_packages/heroes/elf_base,44,animation,931e336d7646cc26,5b57a1ae9d9e55f9,characters/avatar_elf/animations/carry_dropoff,8836,8836,0,1
 2c8fb6cb55aba416,resource_packages/heroes/elf_base,45,animation,931e336d7646cc26,5c346fde386999cb,characters/avatar_elf/animations/hit_offset1,3060,3060,0,1
 2c8fb6cb55aba416,resource_packages/heroes/elf_base,46,animation,931e336d7646cc26,5d4afdb5e2895645,characters/avatar_elf/animations/bow_move_run_forward_right,10820,10820,0,1
@@ -6957,7 +6957,7 @@ bundle,package_path,index,type,type_hash,name_hash,name,body_size,declared_size,
 3ee1f740a8e57e21,modules/d01_caves/resources,511,texture,cd4238c6a0c69e32,6103874cfa9b94a2,blocks/d01_crypt/crypt_pillar_01_norm,349684,349684,0,1
 3ee1f740a8e57e21,modules/d01_caves/resources,512,texture,cd4238c6a0c69e32,6174e9ddc8387e2e,props/d01_common/ruin_blocks_diff,174908,174908,0,1
 3ee1f740a8e57e21,modules/d01_caves/resources,513,texture,cd4238c6a0c69e32,621f871af2bd2750,props/d01_lava/corruption_01_diff,699196,699196,0,1
-3ee1f740a8e57e21,modules/d01_caves/resources,514,texture,cd4238c6a0c69e32,625054110b73f071,,174908,174908,0,1
+3ee1f740a8e57e21,modules/d01_caves/resources,514,texture,cd4238c6a0c69e32,625054110b73f071,props/d01_caves/swamp_caverock_stalagmites_02,174908,174908,0,1
 3ee1f740a8e57e21,modules/d01_caves/resources,515,texture,cd4238c6a0c69e32,627ae68bc00c8b8c,blocks/d01_lava/lavastruct_borders_02_norm,174932,174932,0,1
 3ee1f740a8e57e21,modules/d01_caves/resources,516,texture,cd4238c6a0c69e32,62b1443e1f165839,props/d01_lava/corruption_small_01_emissive,174908,174908,0,1
 3ee1f740a8e57e21,modules/d01_caves/resources,517,texture,cd4238c6a0c69e32,6323af97e61c8cc4,gameobjects/gold/pile_small_arcade,43836,43836,0,1
@@ -7101,7 +7101,7 @@ bundle,package_path,index,type,type_hash,name_hash,name,body_size,declared_size,
 3ee1f740a8e57e21,modules/d01_caves/resources,655,texture,cd4238c6a0c69e32,b986dca98b93213f,decals/crater_01_norm,87540,87540,0,1
 3ee1f740a8e57e21,modules/d01_caves/resources,656,texture,cd4238c6a0c69e32,b9dd9b67029c44ef,props/d01_common/barrel_01,43836,43836,0,1
 3ee1f740a8e57e21,modules/d01_caves/resources,657,texture,cd4238c6a0c69e32,ba8b767a7105ad46,blocks/d01_lava/lava_waterfall_01_diff,174908,174908,0,1
-3ee1f740a8e57e21,modules/d01_caves/resources,658,texture,cd4238c6a0c69e32,ba97e5bb90fa4d82,,43836,43836,0,1
+3ee1f740a8e57e21,modules/d01_caves/resources,658,texture,cd4238c6a0c69e32,ba97e5bb90fa4d82,props/d01_caves/swamp_caverock_stalagmites_01,43836,43836,0,1
 3ee1f740a8e57e21,modules/d01_caves/resources,659,texture,cd4238c6a0c69e32,baab7165e02a1a85,blocks/d01_crypt/crypt_rock_01_norm,349684,349684,0,1
 3ee1f740a8e57e21,modules/d01_caves/resources,660,texture,cd4238c6a0c69e32,bcdfc5734badb913,blocks/d01_lava/lavastruct_altar_01_norm,349684,349684,0,1
 3ee1f740a8e57e21,modules/d01_caves/resources,661,texture,cd4238c6a0c69e32,bcf297896dade0d9,blocks/d01_crypt/crypt_exit_skulldoor_diff,174908,174908,0,1
@@ -10507,7 +10507,7 @@ bundle,package_path,index,type,type_hash,name_hash,name,body_size,declared_size,
 695b9dc585a733f4,resource_packages/all_effects,983,texture,cd4238c6a0c69e32,9ee71b333a966b0d,effects/textures/additive_sparkle,828,828,0,1
 695b9dc585a733f4,resource_packages/all_effects,984,texture,cd4238c6a0c69e32,9efdd1ba4a009cf2,,43836,43836,0,1
 695b9dc585a733f4,resource_packages/all_effects,985,texture,cd4238c6a0c69e32,9f87cdf231ef5056,effects/textures/alpha_liquid_01,22004,22004,0,1
-695b9dc585a733f4,resource_packages/all_effects,986,texture,cd4238c6a0c69e32,a0120a5527d81708,,22004,22004,0,1
+695b9dc585a733f4,resource_packages/all_effects,986,texture,cd4238c6a0c69e32,a0120a5527d81708,effects/textures/rb_disk,22004,22004,0,1
 695b9dc585a733f4,resource_packages/all_effects,987,texture,cd4238c6a0c69e32,a4f7561cc4c4233b,effects/textures/alpha_bubble,1524,1524,0,1
 695b9dc585a733f4,resource_packages/all_effects,988,texture,cd4238c6a0c69e32,a5384f2ab63906a1,effects/textures/additive_fire_collection,43852,43852,0,1
 695b9dc585a733f4,resource_packages/all_effects,989,texture,cd4238c6a0c69e32,a563102d9ea883cc,effects/textures/alpha_liquid_01_norm,22004,22004,0,1
@@ -11705,7 +11705,7 @@ bundle,package_path,index,type,type_hash,name_hash,name,body_size,declared_size,
 8c75217fc3fad29b,resource_packages/heroes/wizard_base,68,animation,931e336d7646cc26,98638cfaf1a3cd82,,16520,16520,0,1
 8c75217fc3fad29b,resource_packages/heroes/wizard_base,69,animation,931e336d7646cc26,99dc39a93366bcf7,characters/avatar_wizard/animations/attack_windup,12300,12300,0,1
 8c75217fc3fad29b,resource_packages/heroes/wizard_base,70,animation,931e336d7646cc26,9f6ed623157b7d04,characters/avatar_wizard/animations/attack_default,10942,10942,0,1
-8c75217fc3fad29b,resource_packages/heroes/wizard_base,71,animation,931e336d7646cc26,a0371f2caff16526,,18274,18274,0,1
+8c75217fc3fad29b,resource_packages/heroes/wizard_base,71,animation,931e336d7646cc26,a0371f2caff16526,characters/avatar_wizard/animations/ability_lever_pull,18274,18274,0,1
 8c75217fc3fad29b,resource_packages/heroes/wizard_base,72,animation,931e336d7646cc26,a5625a739ca10189,characters/avatar_wizard/animations/attack_fireball_winddown,7802,7802,0,1
 8c75217fc3fad29b,resource_packages/heroes/wizard_base,73,animation,931e336d7646cc26,a6ac4879976d63b5,characters/avatar_wizard/animations/push_block,10482,10482,0,1
 8c75217fc3fad29b,resource_packages/heroes/wizard_base,74,animation,931e336d7646cc26,ab0f41cca37ba97f,characters/avatar_wizard/animations/legs_turn_right30,5136,5136,0,1
@@ -14949,7 +14949,7 @@ bd1ab48c3674ac20,resource_packages/d01_arcade,54,animation,931e336d7646cc26,0efc
 bd1ab48c3674ac20,resource_packages/d01_arcade,55,animation,931e336d7646cc26,11a330207442f13a,characters/skeleton_warrior/animation/death_right_02,5908,5908,0,1
 bd1ab48c3674ac20,resource_packages/d01_arcade,56,animation,931e336d7646cc26,12d3e1285b4558ca,characters/mummy_risen/animations/spawn,13748,13748,0,1
 bd1ab48c3674ac20,resource_packages/d01_arcade,57,animation,931e336d7646cc26,145fec7b99dd09f0,,5186,5186,0,1
-bd1ab48c3674ac20,resource_packages/d01_arcade,58,animation,931e336d7646cc26,159e47f3b2f3c453,,4562,4562,0,1
+bd1ab48c3674ac20,resource_packages/d01_arcade,58,animation,931e336d7646cc26,159e47f3b2f3c453,characters/skeleton_defender/animations/noshield_stagger_back,4562,4562,0,1
 bd1ab48c3674ac20,resource_packages/d01_arcade,59,animation,931e336d7646cc26,162395853f9f340a,,1684,1684,0,1
 bd1ab48c3674ac20,resource_packages/d01_arcade,60,animation,931e336d7646cc26,168972e67ce4a823,characters/skeleton_defender/animations/walk_mid,4466,4466,0,1
 bd1ab48c3674ac20,resource_packages/d01_arcade,61,animation,931e336d7646cc26,16efa715c4a3fe6f,characters/mummy_risen/animations/stagger_left_02,4158,4158,0,1
@@ -16095,7 +16095,7 @@ d17420e999bf5431,resource_packages/d01_crypt,57,animation,931e336d7646cc26,0efca
 d17420e999bf5431,resource_packages/d01_crypt,58,animation,931e336d7646cc26,11a330207442f13a,characters/skeleton_warrior/animation/death_right_02,5908,5908,0,1
 d17420e999bf5431,resource_packages/d01_crypt,59,animation,931e336d7646cc26,12d3e1285b4558ca,characters/mummy_risen/animations/spawn,13748,13748,0,1
 d17420e999bf5431,resource_packages/d01_crypt,60,animation,931e336d7646cc26,145fec7b99dd09f0,,5186,5186,0,1
-d17420e999bf5431,resource_packages/d01_crypt,61,animation,931e336d7646cc26,159e47f3b2f3c453,,4562,4562,0,1
+d17420e999bf5431,resource_packages/d01_crypt,61,animation,931e336d7646cc26,159e47f3b2f3c453,characters/skeleton_defender/animations/noshield_stagger_back,4562,4562,0,1
 d17420e999bf5431,resource_packages/d01_crypt,62,animation,931e336d7646cc26,162395853f9f340a,,1684,1684,0,1
 d17420e999bf5431,resource_packages/d01_crypt,63,animation,931e336d7646cc26,168972e67ce4a823,characters/skeleton_defender/animations/walk_mid,4466,4466,0,1
 d17420e999bf5431,resource_packages/d01_crypt,64,animation,931e336d7646cc26,16efa715c4a3fe6f,characters/mummy_risen/animations/stagger_left_02,4158,4158,0,1
@@ -16941,7 +16941,7 @@ d2fac3c70e7333f9,resource_packages/heroes/valkyrie_base,32,animation,931e336d764
 d2fac3c70e7333f9,resource_packages/heroes/valkyrie_base,33,animation,931e336d7646cc26,474bdd86c6d5dae1,characters/avatar_valkyrie/animations/tilt_forward,2800,2800,0,1
 d2fac3c70e7333f9,resource_packages/heroes/valkyrie_base,34,animation,931e336d7646cc26,549eb9d288720671,characters/avatar_valkyrie/animations/carry_idle,5490,5490,0,1
 d2fac3c70e7333f9,resource_packages/heroes/valkyrie_base,35,animation,931e336d7646cc26,5a2faf4f1a757e97,characters/avatar_valkyrie/animations/spear_knockback_slide,16372,16372,0,1
-d2fac3c70e7333f9,resource_packages/heroes/valkyrie_base,36,animation,931e336d7646cc26,5aa309b0e72eed3e,,14828,14828,0,1
+d2fac3c70e7333f9,resource_packages/heroes/valkyrie_base,36,animation,931e336d7646cc26,5aa309b0e72eed3e,characters/avatar_valkyrie/animations/ability_lever_pull,14828,14828,0,1
 d2fac3c70e7333f9,resource_packages/heroes/valkyrie_base,37,animation,931e336d7646cc26,60cae3b1ac633d5a,,5808,5808,0,1
 d2fac3c70e7333f9,resource_packages/heroes/valkyrie_base,38,animation,931e336d7646cc26,673f01c3995a366d,characters/avatar_valkyrie/animations/death_shockwave,2600,2600,0,1
 d2fac3c70e7333f9,resource_packages/heroes/valkyrie_base,39,animation,931e336d7646cc26,69014f39bd6e3b09,characters/avatar_valkyrie/animations/shield_bash_02,11872,11872,0,1
@@ -17967,7 +17967,7 @@ ec181385e7000cf1,resource_packages/menu,109,texture,cd4238c6a0c69e32,0111e133f5e
 ec181385e7000cf1,resource_packages/menu,110,texture,cd4238c6a0c69e32,014b399797549eaa,menu/how_to_play/wizard_fire,33388,33388,0,1
 ec181385e7000cf1,resource_packages/menu,111,texture,cd4238c6a0c69e32,015e97806f1576ef,,1524,1524,0,1
 ec181385e7000cf1,resource_packages/menu,112,texture,cd4238c6a0c69e32,0189099a915192ec,hud/controller_icons/shoulder_lb_active,2404,2404,0,1
-ec181385e7000cf1,resource_packages/menu,113,texture,cd4238c6a0c69e32,01c96de3c37a4a16,,1524,1524,0,1
+ec181385e7000cf1,resource_packages/menu,113,texture,cd4238c6a0c69e32,01c96de3c37a4a16,hud/voice_chatting,1524,1524,0,1
 ec181385e7000cf1,resource_packages/menu,114,texture,cd4238c6a0c69e32,01d4b1da2fcd59ff,,148100,148100,0,1
 ec181385e7000cf1,resource_packages/menu,115,texture,cd4238c6a0c69e32,01d6a7f589fe3cbf,menu/scrollbar_up_button,1524,1524,0,1
 ec181385e7000cf1,resource_packages/menu,116,texture,cd4238c6a0c69e32,02305ac80f264355,achievement_icons/eye_for_an_eye_locked,43836,43836,0,1
@@ -19141,7 +19141,7 @@ feec2c9522011d13,resource_packages/morak,60,animation,931e336d7646cc26,12d3e1285
 feec2c9522011d13,resource_packages/morak,61,animation,931e336d7646cc26,13f74c116a7debfe,characters/boss_morak_sword/animations/attack_chop_02_start,2132,2132,0,1
 feec2c9522011d13,resource_packages/morak,62,animation,931e336d7646cc26,1485ef6dc6afc593,,6762,6762,0,1
 feec2c9522011d13,resource_packages/morak,63,animation,931e336d7646cc26,152399a90167dd5d,characters/grunt_scavenger/animation/stagger_right,5888,5888,0,1
-feec2c9522011d13,resource_packages/morak,64,animation,931e336d7646cc26,159e47f3b2f3c453,,4562,4562,0,1
+feec2c9522011d13,resource_packages/morak,64,animation,931e336d7646cc26,159e47f3b2f3c453,characters/skeleton_defender/animations/noshield_stagger_back,4562,4562,0,1
 feec2c9522011d13,resource_packages/morak,65,animation,931e336d7646cc26,168972e67ce4a823,characters/skeleton_defender/animations/walk_mid,4466,4466,0,1
 feec2c9522011d13,resource_packages/morak,66,animation,931e336d7646cc26,16efa715c4a3fe6f,characters/mummy_risen/animations/stagger_left_02,4158,4158,0,1
 feec2c9522011d13,resource_packages/morak,67,animation,931e336d7646cc26,192b87b5dc338434,characters/orc_juggernaut/animations/idle,5506,5506,0,1

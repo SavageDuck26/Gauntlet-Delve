@@ -6972,5 +6972,14 @@
   "42f82e1cc8e8edcf": "base:instanced:colored_specular:diffuse_map:material_tint_rgb:static_lighting",
   "08f154d1b6f24e6f": "base:instanced:diffuse_map:material_tint_rgb:silhouette:silhouette_decals_group_level:static_lighting",
   "37dd077b2b459502": "base:instanced:diffuse_map:material_tint_rgb:normal_map:silhouette:silhouette_decals_group_level:static_lighting",
-  "f82ccc528aa9bf20": "base:instanced:diffuse_map:material_tint_rgb:normal_map:one_bit_alpha:silhouette:silhouette_decals_group_level:static_lighting"
+  "f82ccc528aa9bf20": "base:instanced:diffuse_map:material_tint_rgb:normal_map:one_bit_alpha:silhouette:silhouette_decals_group_level:static_lighting",
+  "5703ccb9856b2757": "characters/avatar_elf/animations/ability_lever_pull",
+  "5aa309b0e72eed3e": "characters/avatar_valkyrie/animations/ability_lever_pull",
+  "a0371f2caff16526": "characters/avatar_wizard/animations/ability_lever_pull",
+  "159e47f3b2f3c453": "characters/skeleton_defender/animations/noshield_stagger_back",
+  "ba97e5bb90fa4d82": "props/d01_caves/swamp_caverock_stalagmites_01",
+  "625054110b73f071": "props/d01_caves/swamp_caverock_stalagmites_02",
+  "01c96de3c37a4a16": "hud/voice_chatting",
+  "a0120a5527d81708": "effects/textures/rb_disk",
+  "b7fd674ceadfde35": "textures/character_dissolve"
 }
