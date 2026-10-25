@@ -2955,24 +2955,53 @@ Tool: resource_tools/level_tools.py  (selftest: PASS, byte-exact)
 
   Hash                  Identified Type     Notes
   ----                  ---------------     -----
-  0x712D6E3DD1024C9C    wwise_bank          16-byte header + raw Ogg Vorbis.
+  0x712D6E3DD1024C9C    ugg                 (NOT wwise_bank - see the correction below)
                                             Header: { uint32 data_size, 12x 0 }
                                             Strip 16 bytes to get .ogg audio.
                                             40 entries in audio bundle.
 
-  0x76015845A6003765    wwise_dep           Pure XML, no binary header.
+  0x76015845A6003765    xml                 (NOT wwise_dep - see the correction below)
                                             <theme time_signature="4/4" ...>
                                             Wwise music metadata / timing.
 
-  0x92D3EE038EEB610D    unknown (flow?)     Structured binary, ~2780 bytes.
+  0x92D3EE038EEB610D    flow                (confirmed by the catalogue: 159 rows)
                                             Likely Stingray Flow graph or
                                             state machine. Not yet decoded.
                                             Header: {48,52,19,244,2,396,420}
 
-  0x99736BE1FFF739A4    unknown (navmesh?)  8.5 MB binary blob.
+  0x99736BE1FFF739A4    timpani_bank        (NOT navmesh - see 71 and the correction below)
                                             uint64=34 then hash array.
                                             Likely pre-compiled navmesh or
                                             Havok physics world cache.
+
+  CORRECTION (2026-10-25).  Three of those four labels are wrong, and the way to
+tell is arithmetic rather than opinion: a type hash is murmur64 of the type name,
+and the catalogue counts the rows each hash actually has.
+
+    name murmured        murmur64              rows   verdict
+    ugg                  712d6e3dd1024c9c       144   -> 0x712D6E3DD1024C9C is `ugg`
+    xml                  76015845a6003765        13   -> 0x76015845A6003765 is `xml`
+    flow                 92d3ee038eeb610d       159   -> the "unknown (flow?)" row
+    timpani_bank         99736be1fff739a4        87   -> the "unknown (navmesh?)" row
+    wwise_bank           535a7bd3e650d799         0   -> not in this game at all
+    wwise_stream         504b55235d21440e         0
+    wwise_dep            af32095c82f2b070         0
+    wwise_metadata       d50a8b7e1c82b110         0
+
+  So Gauntlet ships **no Wwise content**: none of the four wwise_* type names hashes to
+a type the catalogue contains, `BKHD`/`HIRC` magic appears nowhere (install, exported
+bodies, the snapshots, or their `.stream` sidecars), and gauntlet.exe carries no
+Wwise/Audiokinetic string.  The `0xA4F6EC21F1D51F87`/`0xBABF50B45F1D9B7C` pair that
+`create_full_bundle_system.py` calls wwise_bank/wwise_stream is not murmur64 of those
+names either - they came in with the filediver (Helldivers 2) vocabulary and belong to
+that game.  What the four real types are: `ugg` is Bitsquid's audio resource (a 16-byte
+`{uint32 size, 12x0}` header then raw Ogg - strip 16 bytes for a playable .ogg),
+`xml` is the Stingray **music theme** (`elias/<level>/<level>.xml`, with
+`<audio_loop_track>` and `<audio_stinger_track>` naming source files like
+`audio/crypt_boss.wav`, `audio/gameover.wav`, `audio/completed.wav`), `flow` is a
+FlowScript graph, and `timpani_bank` is the audio bank of section 71.  The Wwise-unpacker
+toolset in `scripts/wwise-unpacker-revamped/` is a generic third-party fork for other
+games' banks; it has nothing to read here.
 
   PHYSICS / MESH standalone types:
     0x5F7203C8F280DAB8 (physics) -- NOT present in any Gauntlet bundle
@@ -6757,7 +6786,8 @@ FIXPOINT - EXHAUSTED AT EVERY GRANULARITY
   the earlier negatives, the remaining blocks now look like content authored for
   the shipped build and never referenced by anything we can read:
   animation 340, texture 398, shader_library 165, material 135, unit 60,
-  shader 45, timpani_bank 37 (needs Wwise metadata), level 11, flow 1.
+  shader 45, timpani_bank 37 (names stripped at cook time - 71.8; there is
+  no Wwise metadata in this game to get - see the 9I correction), level 11, flow 1.
 
 ==========================================================================
 51. PROBING RESOURCES DIRECTLY (AND TWO MORE NEGATIVES)
@@ -10202,6 +10232,17 @@ FIXPOINT - EXHAUSTED AT EVERY GRANULARITY
   (bank, index, id, section, source_md5), so a source pack whose MD5s can be computed
   yields the filenames, hence the names, in one pass.  Until then the ids are
   *identifiable* (MP3 per sound, and this manifest) but not *nameable*.
+
+  AND THE AUDIO NAMESPACES WE DO HOLD DO NOT NAME THEM EITHER (2026-10-25).  Three
+  more tests, all zero: the 3,171 `audio/...` names mined from the pre-Slayer depots
+  (`hashcracker/work/audio/audio_names_from_snapshots.txt`, i.e. the "event namespace
+  we never had" of section 46) hashed in 94,905 forms; the 427 names inside the 13
+  music-theme `xml` resources (`elias/<level>/<level>.xml`, whose
+  `<audio_loop_track>`/`<audio_stinger_track>` name their sources outright -
+  `audio/crypt_boss.wav`, `audio/gameover.wav`, `audio/completed.wav`); and the
+  86,486 `content/audio/<id>` names of filediver's `wwise_streams.txt`.  So the ids
+  name neither the source files (which the BITSQUID-SOURCE-HASH already points at) nor
+  the engine's audio resource namespace.
 
   State after this round: 60 banks and 15,163 sounds mapped and dumped - 13,727
   Vorbis (9,675 complete as shipped, 4,028 heads stitched back from the sidecar,
