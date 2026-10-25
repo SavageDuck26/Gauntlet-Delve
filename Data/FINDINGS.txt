@@ -9714,6 +9714,27 @@ FIXPOINT - EXHAUSTED AT EVERY GRANULARITY
 
 65. UNITS: READ THE BODY, AND READ THE TREE AS IT IS
 
+
+  65.0 THE BODY SPELLS A NAME ONLY WHEN THE UNIT IS NAMED - MEASURED (2026-10-25).  The
+  body route of 65.1 has a boundary that is worth stating before it is used again: a
+  *named* unit's body contains its own resource path verbatim (control:
+  `gameobjects/spawners/spawner_beam.unit` contains `gameobjects/spawners/spawner_beam`),
+  but an *unresolved* unit's body contains no path at all - what it does contain are the
+  source scene's object and material names.  `unresolved/unit/2e5618907cc69809.unit`
+  (hub room, 173 KB) holds exactly eleven name-shaped strings,
+  `z_platform_walkable_01` .. `_11`, plus `m_tutorial_platform` and Maya's default
+  `lambert1`: the hub room's eleven walkable platforms, with the DCC scene names leaking
+  through the same way the audio leaks `BITSQUID-SOURCE-HASH`.
+
+  Mined anyway, all zero against the 822 unresolved hashes and the 2,789 audio ids: every
+  name-shaped string in every unit body (1,683) in 987,398 decorated forms (DCC prefixes
+  `a_/m_/s_/t_/z_/c_/i_` stripped, `.unit`/`.material` appended, map suffixes, under all
+  372 known directories); the shipped Lua's hub/platform vocabulary (35 strings,
+  `d01_hub_room`, `hub_entering_*`, `gameobjects/level_editor/walkable`) in 22,031 forms;
+  and 420,180 forms derived from the body's own stems (plurals, `_grp`/`_group`/`_set`/
+  `_full`/`_combined`, numbered) under every known directory.  The label is written beside
+  the file; the name stays unresolved.
+
   The animation work kept stalling on one thing: the directory.  `characters/<unit>/animations`
   is only right when the unit *is* the entity - and 42 unresolved hashes are `unit`s
   themselves (54 rows), all in level modules (`modules/d01_crypt/resources`,
