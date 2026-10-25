@@ -9866,6 +9866,32 @@ FIXPOINT - EXHAUSTED AT EVERY GRANULARITY
   body proposes ~62 flags - the marker sets are shared globals (`ambient_top_color`,
   `c_per_object`) rather than discriminators.  Too broad to build a chain from; closed.
 
+  66.8.1 THE *CONDITIONS* DO NOT GIVE IT EITHER - MEASURED (2026-10-25).  Every library
+  body also carries its renderer gates as text, and they look like the chain's flags
+  sitting in plain sight:
+
+      render_cap(emulate_mobile) && (true)
+      render_setting(particles_local_lighting, particles_receive_shadows,
+                     particles_tessellation) && (render_cap_equal(feature_level, DX11_0))
+                     && (true)
+
+  They are not.  The token set is the *same* for every library (`emulate_mobile`,
+  `feature_level`, `shadow_mapping`, `tessellation_enabled`), and of the 344 named
+  libraries whose bodies carry conditions, **0 contain a single one of their own flags
+  in the condition tokens** - 344 of 344 have no overlap at all.  They gate the renderer,
+  not the library.  The bodies' other strings are DXBC internals: `RDEF`/`ISGN`/`OSGN`/
+  `SHDR` chunks, semantics (`POSITION`, `TEXCOORD`, `COLOR`, `SV_Target`) and
+  constant-table names (`c_billboard`, `view_proj`, `animation_frame_size`,
+  `__samp_diffuse_map`, `__tex_diffuse_map`).  All 414 distinct strings across the 594
+  libraries (488 named + the 106 unresolved) hash to **0** - raw, and as one-flag chains
+  under all 43 techniques (18,216 candidates) - against both the 106 unresolved
+  shader_library hashes and the whole 822-hash residual.
+
+  So a body tells you its *technique family* (a `c_billboard` + `particles_*` body is a
+  billboard/particle library) and nothing about its flag set.  That is why the chain work
+  has to come from the grammar and the one-flag neighbourhood, as 47/68/69 did - the
+  body is not a shortcut.
+
 67. THE VFX AND WEAPON HUNT: THE EFFECT SENTENCE IS BUILT FROM ABILITIES
 
   67.1 WHERE THE GAPS ARE.  The grouped view of section 66.6 showed the residual to be VFX
