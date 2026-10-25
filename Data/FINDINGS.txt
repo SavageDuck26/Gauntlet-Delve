@@ -10148,10 +10148,14 @@ FIXPOINT - EXHAUSTED AT EVERY GRANULARITY
       `audio/game_base`, and all four plaintexts are **UUIDs** -
       `2a9254e88b26a7c5` is `d8db6e38-e368-43e9-84b1-ded9ce8640bf` (case does not
       matter, the engine folds first).  So part of the audio content is GUID-keyed;
-      the harvest holds 1,718 UUID strings and only these four match, so the rest of
-      the ids are names or GUIDs from a source we have not scanned (the other two
-      PreSlayer snapshots are the obvious place, and a GUID -> name table would have
-      to come from the editor/config side).
+      the harvest holds 1,718 UUID strings and only these four match.  The other two
+      PreSlayer snapshots were swept next and added nothing: their own extracted lists
+      (18,290,818 + 20,095,020 + 8,920,953 candidates, the last being the shader seed
+      set), every string in their 9-11 `.stream` sidecars (626,491 - `harvest_depot.py`
+      skips `.stream` files entirely, and those were decompressed by hand for this),
+      and the aux hash/name lists.  So the remaining 2,785 ids are names or GUIDs from
+      a source we do not hold at all, and if they are GUIDs a GUID -> name table has to
+      come from the editor/config side.
     * the per-bank id lists for the 2,789 ids are in
       `hashcracker/data/vocab/targets_timpani_ids.txt` (all of them) and
       `hashcracker/data/vocab/timpani_ids/<bank>.txt` (one per bank, so a hit says

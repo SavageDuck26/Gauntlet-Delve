@@ -270,7 +270,22 @@ def ogg_samples(data: bytes) -> Optional[int]:
     return max(gp) if gp else None
 
 
-def stitch_vorbis(head: bytes, stream: bytes) -> bytes:
+def index_pages(stream: bytes) -> Dict[int, List[Dict[str, int]]]:
+    """`ogg_pages(stream)` grouped by bitserial, seq-ordered - parsed once per bank.
+
+    Without this the stitcher re-parses a whole `.stream` (up to 33 MB, thousands of
+    pages) for every truncated sound; with it, a bank's stream is walked once.
+    """
+    out: Dict[int, List[Dict[str, int]]] = {}
+    for p in ogg_pages(stream):
+        out.setdefault(p["serial"], []).append(p)
+    for v in out.values():
+        v.sort(key=lambda p: p["seq"])
+    return out
+
+
+def stitch_vorbis(head: bytes, stream: bytes,
+                  stream_pages: Optional[Dict[int, List[Dict[str, int]]]] = None) -> bytes:
     """Complete a truncated Vorbis sound from the bundle's `.stream`.
 
     A sound longer than 32 KiB ships as a 32,768-byte head in the bank (its last
@@ -288,8 +303,8 @@ def stitch_vorbis(head: bytes, stream: bytes) -> bytes:
     if last["eos"]:
         return head
     want, serial = last["seq"] + 1, last["serial"]
-    rest = sorted((p for p in ogg_pages(stream) if p["serial"] == serial and p["seq"] >= want),
-                  key=lambda p: p["seq"])
+    pages = stream_pages.get(serial, []) if stream_pages is not None else ogg_pages(stream)
+    rest = [p for p in pages if p["serial"] == serial and p["seq"] >= want]
     out = head
     for p in rest:
         if p["seq"] != want:

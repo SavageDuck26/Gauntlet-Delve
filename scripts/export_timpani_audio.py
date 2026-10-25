@@ -40,7 +40,7 @@ from typing import Any, Dict, List, Optional, Tuple
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from resource_tools.timpani_tools import (read_bank, sound_audio, ogg_pages,  # noqa: E402
-                                          stitch_vorbis, BankError)
+                                          stitch_vorbis, index_pages, BankError)
 
 DEFAULT_EXPORT = pathlib.Path.home() / "Documents" / "Coding" / "Gauntlet-Export"
 GAME_CONTENTS = (pathlib.Path.home() / ".local/share/Steam/steamapps/common"
@@ -68,7 +68,8 @@ def bundle_streams() -> Dict[str, pathlib.Path]:
 
 
 def prepare(audio: bytes, sound: Dict[str, Any], stream: Optional[bytes],
-            do_stitch: bool) -> Tuple[bytes, bool, bool]:
+            do_stitch: bool, stream_pages: Optional[Dict[int, List[Dict[str, int]]]] = None
+            ) -> Tuple[bytes, bool, bool]:
     """(audio, was_truncated, was_stitched).  A Vorbis sound >32 KiB ships as a
     32,768-byte head whose last page has EOS clear; the rest is in the .stream."""
     if sound["codec"] != "vorbis":
@@ -77,7 +78,7 @@ def prepare(audio: bytes, sound: Dict[str, Any], stream: Optional[bytes],
     truncated = len(audio) == 32768 or (bool(pages) and not pages[-1]["eos"])
     if not truncated or not do_stitch or stream is None:
         return audio, truncated, False
-    full = stitch_vorbis(audio, stream)
+    full = stitch_vorbis(audio, stream, stream_pages)
     return full, True, len(full) > len(audio)
 
 
@@ -167,6 +168,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             continue
         sp = streams.get(label)
         stream = sp.read_bytes() if sp else None
+        stream_pages = index_pages(stream) if stream else None
         seen: Dict[str, str] = {}
         n_trunc = 0
         for s in bank["sounds"]:
@@ -174,7 +176,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                 break
             tag = f"{s['index']:04d}" + (f"_{s['id']}" if s.get("id") else "")
             raw = sound_audio(data, s)
-            audio, trunc, did_stitch = prepare(raw, s, stream, not args.no_stitch)
+            audio, trunc, did_stitch = prepare(raw, s, stream, not args.no_stitch,
+                                               stream_pages)
             truncated += trunc
             stitched += did_stitch
             n_trunc += trunc
