@@ -8,6 +8,10 @@ scripts/` is the authority on who imports what: `list_game_bundles.py` and
 
 Two things sit beside the flat files:
 
+- `wwise-unpacker-revamped/` - **third-party, not ours, and not used**: a fork of the
+  Wwise-Unpacker project (`bnkextr`/`ww2ogg`/`vgmstream`) for *other* games' `.bnk`/`.wem`
+  files.  Gauntlet has no Wwise content at all (FINDINGS 9I correction), so nothing here
+  reads anything we hold - see `wwise-unpacker-revamped/README-GAUNTLET.md`.
 - `resource_tools/` - one module per resource type (`level_tools.py`, `unit_tools.py`,
   `mesh_tools.py`, `material_tools.py`, ...). Six neighbour tools import this package, so
   a resource format belongs in a module here rather than in a new top-level script.
