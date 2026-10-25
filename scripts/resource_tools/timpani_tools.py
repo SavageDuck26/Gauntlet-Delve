@@ -61,6 +61,7 @@ Usage:
 from __future__ import annotations
 import argparse
 import json
+import re
 import pathlib
 import struct
 import sys
@@ -270,6 +271,21 @@ def ogg_samples(data: bytes) -> Optional[int]:
     return max(gp) if gp else None
 
 
+SOURCE_HASH = re.compile(rb"BITSQUID-SOURCE-HASH=([0-9A-Fa-f]{32})")
+
+
+def source_hash(audio: bytes) -> Optional[str]:
+    """The cook pipeline's MD5 of the *source* asset, if the payload carries it.
+
+    Every Vorbis sound has one tag besides the vendor string in its Ogg comment
+    header - `BITSQUID-SOURCE-HASH=<32 hex>` - which is why a shipped sound points at
+    a name without containing one (FINDINGS 71.8).  PCM payloads have no container
+    and no tag.
+    """
+    m = SOURCE_HASH.search(audio[:8192])
+    return m.group(1).decode().lower() if m else None
+
+
 def index_pages(stream: bytes) -> Dict[int, List[Dict[str, int]]]:
     """`ogg_pages(stream)` grouped by bitserial, seq-ordered - parsed once per bank.
 
@@ -430,10 +446,34 @@ def main(argv: Optional[List[str]] = None) -> int:
     e.add_argument("bank")
     e.add_argument("outdir")
     e.add_argument("--limit", type=int)
+    src = sub.add_parser("sources", help="write the BITSQUID-SOURCE-HASH manifest")
+    src.add_argument("export", nargs="?", default="")
+    src.add_argument("--out", default="")
     t = sub.add_parser("selftest")
     t.add_argument("--banks", default="")
     args = ap.parse_args(argv)
 
+    if args.cmd == "sources":
+        import csv as _csv
+        exp = pathlib.Path(args.export).expanduser() if args.export else             pathlib.Path.home() / "Documents" / "Coding" / "Gauntlet-Export"
+        dst = pathlib.Path(args.out).expanduser() if args.out else             exp / "view" / "mp3" / "timpani" / "_source_hashes.tsv"
+        banks = sorted((exp / "named").rglob("*.timpani_bank")) +                 sorted((exp / "unresolved").rglob("*.timpani_bank"))
+        n = tagged = 0
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        with dst.open("w", newline="") as fh:
+            w = _csv.writer(fh, delimiter="\t")
+            w.writerow(["bank", "sound_index", "sound_id", "section", "source_md5"])
+            for b in banks:
+                data = b.read_bytes()
+                for snd in read_bank(data)["sounds"]:
+                    audio = sound_audio(data, snd)
+                    sh = source_hash(audio)
+                    n += 1
+                    tagged += bool(sh)
+                    w.writerow([b.stem, snd["index"], snd.get("id") or "",
+                                snd.get("section", 0), sh or ""])
+        print(f"{n:,} sounds, {tagged:,} with a source hash -> {dst}")
+        return 0
     if args.cmd == "selftest":
         default = pathlib.Path.home() / "Documents" / "Coding" / "Gauntlet-Export" / "named"
         return selftest(pathlib.Path(args.banks).expanduser() if args.banks else default)

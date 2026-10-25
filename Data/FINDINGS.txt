@@ -10174,6 +10174,35 @@ FIXPOINT - EXHAUSTED AT EVERY GRANULARITY
       and whether it was truncated and completed from the stream.  One ffmpeg per
       sound, `--jobs` at a time, resumable, `--dedupe` for the repeated sections.
 
+  71.8 WHY THE NAMES ARE NOT RECOVERABLE FROM SHIPPED DATA - AND WHAT IS LEFT.
+  Every Vorbis sound's Ogg comment header carries one tag besides the vendor string:
+
+      BITSQUID-SOURCE-HASH=A5F63D5E22FEBA574224AA67B0D6F042
+
+  present on **13,727 of 13,727** Vorbis sounds (11,005 distinct; 360 reused by two or
+  more sounds, which is how an id can alias the same source asset).  That is the cook
+  pipeline's fingerprint of the *source* file it was built from: the shipped audio
+  points at a name without containing one, exactly as the bank table points at an id
+  without containing a name.  So the 2,785 ids still open are not reachable by
+  cracking, and not because a vocabulary is missing: the plaintext is stripped at
+  cook time.  What was swept against them, all measured, all empty except the four
+  GUIDs: ~4.4e9 pattern candidates; ~66e6 candidate strings (the Lua's literals and
+  their decorated forms, the localisation values *and* keys, the depot harvest, both
+  other PreSlayer snapshots' own extracted lists, every string of their `.stream`
+  sidecars, and the cross-game reference trees - 176,470 strings from
+  `reference/filediver` and the Vermintide framework); and the 9,389-candidate
+  entity/kind sweep for the 37 unnamed *bank* names.  There is also **no known
+  plaintext anchor** for the name-keyed ids - the only four plaintexts are UUIDs, a
+  different keying - so a convention cannot even be inferred and tested.
+
+  WHAT WOULD CRACK THEM, in order: (a) the audio project itself (Wwise/Stingray event
+  names, `.wwu`/`.wproj`), (b) a dev or uncooked build, or any branch dump that keeps
+  strings, (c) **the source audio** - and this one is now a fingerprint join rather
+  than a guess: `view/mp3/timpani/_source_hashes.tsv` lists every sound as
+  (bank, index, id, section, source_md5), so a source pack whose MD5s can be computed
+  yields the filenames, hence the names, in one pass.  Until then the ids are
+  *identifiable* (MP3 per sound, and this manifest) but not *nameable*.
+
   State after this round: 60 banks and 15,163 sounds mapped and dumped - 13,727
   Vorbis (9,675 complete as shipped, 4,028 heads stitched back from the sidecar,
   12,826 = 93.4% reaching their frame count) and 1,436 PCM - 0 encode failures,
