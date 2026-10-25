@@ -4352,6 +4352,32 @@ NEXT STEPS (untested):
 
 ================================================================================
 17.16 LEVELS - THE QUILT SCHEMA FROM quilt_builder.lua (+56)
+
+
+  LEVEL BODIES DO SPELL OUT NAMES (2026-10-25).  A `.level` is not name-free: it carries
+  a string table with its references and its own internal names - a shading environment
+  (`modules/d01_caves/shading_environment`, which gives the level's env outright),
+  directional door markers (`east2_open`, `east2_closed`, `north2_open_light`, `south2_*`),
+  encounter nodes (`encounter_node_enable/start/stop`), trigger names (`big_room_battle`,
+  `before_push_block`, `activate_book`, `adjust_light_intensity`) and enemy-group names
+  (`orc_juggernaut`, `spider_hatchling`, `boss_mummy_shout`).  551 distinct name-shaped
+  strings come out of the 679 level bodies, and every one of them - raw, under each of
+  the 372 known directories, with map suffixes (210,468 forms) and swapped into known
+  level names (625,326 forms) - returns **0** against the 822 unresolved hashes.  The
+  strings identify a level, not a resource to name.
+
+  THE EIGHT UNRESOLVED LEVELS, IDENTIFIED BY CONTENT (a label is written beside each
+  file as `unresolved/level/<hash>.label.txt`; a label is not a name):
+    ca90915518001ff7  d01_caves, 55 KB  - a four-door room (east2/north2/south2, open and
+                      closed variants, `corridor`)
+    f6e003b8ed3e7eb7  d01_crypt, 37 KB  - mummy and skeleton spawner teams 1-4: a boss or
+                      encounter arena
+    01585bdee840cfb8  d01_caves, 5 KB   - `orc_juggernaut` + `spider_hatchling`
+    3e4d2e68729bb41c  d01_lava, 1.9 KB  - physics / interactable toggles: a prop-like level
+    e1eac81d372142af  d01_caves, 90 KB  - nothing but the shading environment (and it is
+                      UNREACHABLE per the reachability audit)
+    2e5799e5242acdee, 08958446a27515bf, c5e449bbe8eae132 - minimal bodies (13 KB / 8 KB /
+                      1.1 KB), the shading environment and nothing else
 ================================================================================
   lua/dungeon/quilt_builder.lua decodes the level names:
 
