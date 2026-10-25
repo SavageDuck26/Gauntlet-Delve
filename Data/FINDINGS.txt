@@ -4184,6 +4184,28 @@ NEXT STEPS (untested):
       flow/status_effect_%a(_%b)       (all 17 statuses + words) 0
       flow/<3 pieces: big2 x small^2>  (43e9)                   0
       curated semantic sets (tint/glow/material/scalar/relic/...) 0
+
+
+  Re-run 2026-10-25 against b000b7d45222c58f, with the newer corpora (all measured):
+      every string in the body, raw and under 6 prefixes x 3 suffixes        0
+      372 known directories x each of those strings                          0
+      the 5 referring spawner units' strings + their 10 FlowCallbacks names   0
+      the 148 `flow/...` names the old builds spell out (harvest+snapshots)   0
+      `flow/%w` over tokens_big (80,000) and over the 775,059 body strings,
+        with and without the prefix                                          0
+      `flow/%a_%b` over tokens_big (6.4e9) and over the 3,368 shader flags    0
+      the 18.3M + 20.1M snapshot name lists, and the shader seed set        0
+
+  WHAT THE BODY DOES SAY (2026-10-25).  It is a FlowCallbacks graph whose node is
+  `material_set_scalar_over_time` (parameters start_value, duration, variable, unit,
+  stop_value) driving the variable `>self_illumination_multiplier`: it fades a spawned
+  unit's material self-illumination over time.  Its referrers are the spawner units
+  (spawner_beam, spawner_twister, spawner_freeze_nova, spawner_caves_grunt,
+  spawner_crypt_skeleton_t1, ...) and four level packages.  Those strings identify the
+  resource's *function*, not its name - `murmur64("self_illumination_multiplier")` is
+  f5c074d8edad39b6, not b000b7d45222c58f - so the description is recorded beside the
+  file as a *label* (`unresolved/flow/b000b7d45222c58f.label.txt`) and the name stays
+  unresolved.  Same rule as 71.8: a name that does not hash to its target is not a name.
   Their bodies show what they do, not what they are called:
       <unresolved A> = FlowCallbacks { tint_material, color_rgb, unit }
           (identical to flow/status_effect_slowed -> it IS another status tint)
