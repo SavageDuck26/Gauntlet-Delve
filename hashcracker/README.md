@@ -58,17 +58,24 @@ writing them to the log would put an invented name into the record.
 
 See **[SCRIPTS.md](SCRIPTS.md)** for every script and when to use it.
 
-## Current state (2026-10-23)
+## Current state (2026-10-25)
 
-* overlay: **6,961** names - **844** unique unresolved hashes
-* catalogue: 20,000 shipped resources, **18,032 named** (90.16%), 1,968 unnamed rows
-* GPU: ~1.1-2.0 G candidates/s (RTX 4060 Laptop, NVIDIA Vulkan) vs ~0.15 G/s
-  on 12 CPU threads
+* overlay: **6,983** names - **822** unique unresolved hashes
+* catalogue: 20,000 shipped resources, **18,083 named** (90.42%), 1,917 unnamed rows
+* GPU: **1,887 M candidates/s** measured on the `postail5` shape (RTX 4060 Laptop,
+  NVIDIA Vulkan, driver 595.99.02); 1.1-2.7 G/s across the shapes measured so far,
+  against ~0.15 G/s on 12 CPU threads
 
 Remaining by family (unique hashes per type; a hash shared by several types -
-`material`+`unit`, `material`+`texture` - counts once in the 844 total):
-`animation 286 - texture 246 - shader_library 119 - material 80 - particles 67 -
+`material`+`unit`, `material`+`texture` - counts once in the 822 total):
+`animation 282 - texture 241 - shader_library 106 - material 80 - particles 67 -
 unit 37 - timpani_bank 37 - shader 36 - level 8 - flow 1`.
+
+The last batch came from **the vocabulary in the slot, not the size of the space**:
+`sweeps/wide_pool.sh` replaces the 9,035-form strings pool of the two
+`tools/gpu_hour.sh` nets with `tokens_big.txt` (80,000 tokens) and lifts their corpus
+recall from 2.8 %/0.1 % to 34-40 % - nine names for thirty minutes
+(`FINDINGS.txt` #70).
 
 **One at a time**: the engine will happily use the whole machine, so run a
 single instance - two at once halve each other's throughput.

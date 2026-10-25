@@ -9946,6 +9946,99 @@ FIXPOINT - EXHAUSTED AT EVERY GRANULARITY
   State after this round: overlay 6,903 names, 906 -> 905 unique unresolved hashes.
 
 ==========================================================================
+70. THE POOL NETS, BENCHMARKED: THE VOCABULARY WAS THE BUG, NOT THE SHAPE
+==========================================================================
+
+  70.1 WHAT WAS QUEUED.  `tools/gpu_hour.sh` (written 2026-10-11, never run, and
+  invisible to git because `.gitignore:177` ignores `*.sh`) holds two nets its own
+  header calls "the two nets my analysis says were never run on this residual":
+
+    1 textures    <known dir>/<pool word>_<pool word>_<channel>
+                  386 dirs x 9035^2 x 70 channels  = 2.2e12
+    2 animations  <unit dir>/<pool word>_<pool word>_<anim token>
+                  102 dirs x 9035^2 x 386 tokens    = 3.2e12
+
+  Their words come from `data/vocab/g_pool.txt`, which *is* `strings_pool_slugs.txt`
+  (9,035 lines; head: `12lowerpricesatmerchant`, `1increaseddamagevsliches`) - the
+  slugged display-and-bundle text, not a word list.
+
+  70.2 THE BENCHMARK.  The rule of 64.3 - measure the shape before spending the
+  budget - applied to the resolved corpus over today's catalogue (18,068 names,
+  372 directories): rebuild each shape from its own vocabularies and count.
+
+    shape                                   rebuilt/corpus         cost     hits
+    anim dir|slug_pool^2|animtok              49/1756 =  2.8%    3.2e12   (not run)
+    tex  dir|slug_pool^2|channel               6/4113 =  0.1%    2.2e12   (not run)
+    anim dir|slug_pool|animtok                62/1756 =  3.5%    3.6e8
+    anim dir|animtok|slug_pool               128/1756 =  7.3%    3.6e8
+    anim dir|tokens_big|animtok              638/1756 = 36.3%    3.1e9    +0
+    anim dir|animtok|tokens_big              602/1756 = 34.3%    3.1e9    +3
+    anim dir|tokens_big|animtok^2            694/1756 = 39.5%    1.2e12   +1
+    tex  dir|tokens_big|texsuf               499/4113 = 12.1%    2.2e9    +0
+    tex  dir|tokens_big^2                    850/4113 = 20.7%    2.5e12   +5
+
+  Net 1 is dead on arrival for a reason that has nothing to do with its *shape*:
+  `lava` and `geyser` are not in the pool, so `props/d01_lava/lava_geyser_diff` -
+  the example its own header cites - cannot be built by it.  Net 2 has 2.8% recall
+  for 28 minutes.  Swapping the slug pool for `tokens_big.txt` (the 80,000 tokens of
+  `make_tokens_big.py`, the list `mutate` already uses) lifts recall to 34-40% at a
+  thousandth of the cost - so the nets were never about their shapes; they were one
+  vocabulary away from paying.
+
+  70.3 THE TRAP IN MY OWN CHECKER (recorded, because it cost a round).  The first
+  benchmark reported the animation net at **0/1756** - because its leaf regex was
+  `^([^/]+)/([a-z0-9]+)_([a-z0-9]+)$`, and `[^/]+` cannot match
+  `characters/avatar_wizard/animations` or `props/d01_lava`.  The checker was wrong,
+  not the sweep: FINDINGS 53.3 exactly ("a control that reports FAIL is a claim about
+  the checker as much as about the tier").  Splitting each name on its last `/` and
+  then on `_` gives the table above.  A zero from a benchmark is only a zero once the
+  benchmark can rebuild something.
+
+  70.4 THE RUN, AND WHAT IT PAID.  Five shapes, five controls - a known resolved
+  name of that exact shape, cracked with one-word lists against a one-hash target
+  file - and every control was OK before any sweep ran:
+
+    anim dir|tokens_big|animtok       3.1e9    +0
+    anim dir|animtok|tokens_big       3.1e9    +3   characters/avatar_elf/animations/ability_lever_pull
+                                                    characters/avatar_valkyrie/animations/ability_lever_pull
+                                                    characters/avatar_wizard/animations/ability_lever_pull
+    tex  dir|tokens_big|texsuf        2.2e9    +0
+    anim dir|tokens_big|animtok^2     1.2e12   +1   characters/skeleton_defender/animations/noshield_stagger_back
+    tex  dir|tokens_big^2             2.5e12   +5   props/d01_caves/swamp_caverock_stalagmites_01, _02
+                                                    hud/voice_chatting, effects/textures/rb_disk,
+                                                    textures/character_dissolve
+
+  Nine names in ~30 minutes of wall clock (12:56:36 -> 13:27:00) - three of them one
+  name resolving a three-hero family, two a two-piece prop family - and all nine
+  validated by round trip against their own hashes with the reference hasher.
+  matches 6371 -> 6380, overlay 6,974 -> 6,983, catalogue 18,068 -> 18,083 of 20,000
+  named (90.42%), unique unresolved 831 -> 822.  The engine's own rule held: a name
+  found on the box is merged into `../Data/matches.tsv` as it is found, and the local
+  pass *unions* it (`tools/pull-gpu.sh`) instead of overwriting.
+
+  70.5 WHAT IT SAYS ABOUT THE REST.  Two shapes costing ~2 s each, with 34-36% corpus
+  recall, and one of 22 minutes, out-earned every volume-based sweep of the previous
+  session - the shader battery's 36,979,063,859,727 skipped combinations included.
+  The lever is the *vocabulary in the slot*, not the size of the space.  That is
+  60.16's lesson arriving from the other side: there the words were already in sources
+  we held and had never been placed in the flag position; here they were already in a
+  pool we held and had never been placed in the leaf position.  The same treatment - a
+  directory list per type crossed with `tokens_big` in the leaf slots - is the cheap
+  next block for material / particles / unit / shader, at seconds per shape.
+
+  70.6 STILL OPEN.  `postail5` remains the one tier of the positional family never to
+  have run, and it was re-sized against this catalogue: **69,616,672,819,200**
+  candidates, not the 51.5e12 of 56.3 - the tier is a product of the corpus and the
+  corpus has grown.  At the 1,887.2 M/s measured on the 4060 that is ~10.2 h, or
+  11-14 h with its 372 pattern restarts.  Its control, skipped by every previous cap
+  as "above cap", now passes: `tools/check_token_tiers.py --cap 70000000000000` ->
+  controls ok 16, failed 0, skipped 0, with `postail5` rebuilding
+  `achievement_icons/eye_for_an_eye_locked` byte-exact.  It is running now
+  (started 2026-10-25 13:31:45 on the box, 822 targets, cap 7e13).
+
+  State after this round: overlay 6,983 names, 831 -> 822 unique unresolved hashes.
+
+==========================================================================
 9H.7  MENU AND LEVEL-LOAD API - driving both from Lua
 ==========================================================================
 
