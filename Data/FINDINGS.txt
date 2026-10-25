@@ -10039,6 +10039,116 @@ FIXPOINT - EXHAUSTED AT EVERY GRANULARITY
   State after this round: overlay 6,983 names, 831 -> 822 unique unresolved hashes.
 
 ==========================================================================
+71. THE TIMPANI BANKS: 15,163 SOUNDS, TWO LAYOUTS, AND WHERE THE TAIL STREAMS
+==========================================================================
+
+  71.1 WHAT A BANK IS.  Timpani is the engine's audio system (`timpani_bank`,
+  `timpani_master`, type hash = murmur64 of the type name, 99736be1fff739a4).
+  A bank is a container of *sounds*; the game triggers *events*, which the engine
+  resolves into a sound by id (`FUN_00435870` -> `FUN_00433b60` / `FUN_00433bc0`;
+  "Sound for event '%s' not found in any loaded soundbank").  The catalogue holds
+  87 rows / 60 distinct banks: 23 named, 37 not.  The named ones are the audio
+  contexts: `audio/game_base` (84 MB), `audio/heroes_<hero>`, `audio/enemy_<unit>`,
+  `audio/music`, `audio/menu`.
+
+  71.2 THE CONTAINER.  Measured, and confirmed by the arithmetic on every bank:
+
+    u64   sound count                                      at 0x00
+    24-byte records, that many of them                     at 0x08
+          u64 sound id  |  u32 offset  |  u32 size  |  u64 unknown
+    payload extents tile the body: min(offset) == 8 + 24*count, the last end is
+    EOF, and neighbours are <= 3 bytes apart (2-byte alignment pads, not gaps).
+
+  Eighteen banks use this table, and `resource_tools/timpani_tools.py` reads their
+  ids from it.  The `unknown` field is NOT an offset into the `.stream` - it holds
+  values up to 8e14 in a 17 MB stream - and it is still unidentified (71.6).
+
+  71.3 THE 68-BYTE SOUND HEADER.  Every payload starts with the same header, and the
+  engine reads it *in place*: the loaded sound array lives at `bank + 8` with a
+  **0x30-byte** stride (`*(int *)(param_1 + 0xc) + 8 + iVar1 * 0x30`, FUN_00433b60),
+  whose first 8 bytes are the id, `+0x30` the codec tag - `*(short *)(*piVar6 + 0x30)
+  == 0x566f` is the Vorbis branch of FUN_00435870.
+
+    u32 0x00  68 (= 0x44) = where the audio data starts, i.e. header size
+    u32 0x04  data length (payload size - 68)
+    u32 0x08  sample frames, per channel
+    ... 0x0c-0x2c  zero in every one of the 15,163 sounds (unknown)
+    WAVEFORMATEX 0x30, 18 bytes - and it really is one:
+      wFormatTag  1 = PCM, 0x566f = Vorbis (the bytes read 'o','V')
+      nChannels, nSamplesPerSec, nAvgBytesPerSec, nBlockAlign, wBitsPerSample
+    0x44  the audio: Vorbis is a raw Ogg stream ('OggS' right there - no `.ugg`
+          16-byte wrapper; those are separate resources), PCM is raw s16le.
+
+  The control on the whole header read is that both codecs agree with ffprobe:
+  menu sound 4 says 152,709 frames at 48,000 Hz and decodes to 3.181437 s
+  (152709/48000 = 3.18144); menu sound 0 says 100,688 frames at 44,100 Hz and
+  decodes to 2.283175 s (100688/44100 = 2.28319).
+
+  71.4 THE SECOND LAYOUT (42 of the 60 banks).  All five `heroes_*` banks and all
+  37 unnamed banks put their sounds in **seven runs of equal length**, separated by
+  a fixed per-bank gap: `heroes_elf` is 7 x 121 sounds with 2,908-byte gaps;
+  `ef0019e35845e5f0` is 7 x 177 with 4,252-byte gaps.  Their table does not parse as
+  the 71.2 records at all (the first 8 bytes read as a nonsense count), but the
+  *sounds* are self-describing, so a walk recovers them: table end = first offset
+  whose 68-byte header passes a strict self-consistency test, then
+  `header -> 68 + data_len -> (<=3 pad) -> header`, and on a break, scan forward for
+  the next valid header.  The strict test matters: PCM must satisfy
+  `block_align == channels * bits/8`, `avg_bytes_per_sec == rate * block_align` and
+  `frames == data_len / block_align`, which a random `44 00 00 00` inside Vorbis
+  data does not.  With it, **all 60 banks walk to EOF**: 15,163 sounds
+  (13,727 Vorbis, 1,436 PCM).  The seven sections are not duplicates in general -
+  `heroes_valkyrie` repeats its audio (728 sounds, 362 distinct blobs, max repeat 7)
+  while `ef0019e35845e5f0` has 1,239 distinct blobs of 1,239 - so they are variants,
+  not copies, and the semantics are still open.
+
+  71.5 THE TAILS STREAM, AND HOW THEY ARE FOUND.  A sound longer than 32 KiB ships
+  as a **32,768-byte head** in the bank - its last Ogg page has EOS clear - and the
+  rest of that bitserial's pages sit in `<bundle>.stream`.  3,979 of the 13,727
+  Vorbis sounds are such heads (29%), every one exactly 32,768 bytes.  The record's
+  4th field is not the offset (measured: 8e14), so the continuation is found by
+  **bitserial + page sequence** instead: every truncated head ends at page seq 8 of
+  its serial, and the stream carries that serial's seq 9 onward.  Stitching head to
+  those pages reproduces the header's frame count exactly - 18 of 18 game_base
+  sounds tested reached `granule == frames` (4,818,586 of 4,818,586, 2,949,736 of
+  2,949,736, ...).  All ten bundles that hold the unnamed banks carry a `.stream`,
+  so the stitch covers the sectioned layout too; 59 of 60 banks have one.  Measured
+  over all 13,727 Vorbis sounds: **12,826 (93.4%) reach their header's frame count**
+  - every sound in the 18 standard banks (0 short, 3,979 stitched) and 3,151 of the
+  sectioned banks' streamed heads.  The remaining 901 are all sectioned-bank sounds
+  whose page chain breaks before the frame count is reached.
+
+  71.6 STILL UNKNOWN.  Three things, each with its evidence:
+    * the sectioned layout's table.  The sounds walk, but the table is not the 71.2
+      records, so **the 37 unnamed banks' sounds have no ids** - and the ids are what
+      an event resolves through, so this is the one worth doing next.
+    * the 4th record field of the standard layout, and what the seven sections mean
+      (`heroes_*` repeat their audio, the unnamed banks do not).
+    * the 901 sectioned-bank sounds whose stitched page chain breaks early - the
+      sections' streams are interleaved in the sidecar, and the rule that orders them
+      across a section boundary is not derived yet.  The standard layout has none of
+      these (0 short of 3,979 stitched).
+    * the id space: 979 distinct ids from the named banks match **0 of 565**
+      timpani/sound-ish strings in the shipped Lua (and their `play_`/`_01`
+      decorations), so the ids are not event names spelled the obvious way.
+
+  71.7 THE TOOLS, AND WHAT THEY PRODUCED.
+    * `resource_tools/timpani_tools.py` - `parse_bank` (table), `scan_bank` (walk),
+      `read_bank` (either), plus `valid_header`, `ogg_pages`, `ogg_samples`,
+      `stitch_vorbis`, `extract`, and a `selftest` that reports every bank's layout,
+      its sound counts and whether the walk reached EOF.
+    * `export_timpani_audio.py` - every sound to MP3 under
+      `view/mp3/timpani/<resource path>/<NNN>[_<id>].mp3` (unnamed banks under
+      `_unresolved/<hash>/`), with a `_manifest.tsv` carrying per sound the section,
+      id, codec, channels, rate, frames, duration, bank offset, size, mp3 path, bytes,
+      and whether it was truncated and completed from the stream.  One ffmpeg per
+      sound, `--jobs` at a time, resumable, `--dedupe` for the repeated sections.
+
+  State after this round: 60 banks and 15,163 sounds mapped and dumped - 13,727
+  Vorbis (9,675 complete as shipped, 4,028 heads stitched back from the sidecar,
+  12,826 = 93.4% reaching their frame count) and 1,436 PCM - 0 encode failures,
+  459 MB of MP3 in the export tree with a 15,163-row manifest.
+
+==========================================================================
 9H.7  MENU AND LEVEL-LOAD API - driving both from Lua
 ==========================================================================
 

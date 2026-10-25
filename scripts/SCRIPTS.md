@@ -99,6 +99,7 @@ and the scratch `_check_db.py`, `_check_entry_table.py`, `_compare_db.py`,
 | script | purpose |
 | --- | --- |
 | `export_all_resources.py` | Walks every bundle and writes each resource body to a file named after it, with the type name as its extension (`named/<resource path>.unit`, `named/lua/managers/x.lua`, ...). Rows we could not name go to `unresolved/<type>/<hash>.<ext>`, one file per distinct hash - the gaps, kept visible. Also writes `index.tsv` (every catalogue row: status, type, name, hash, package, size, bundle, index, path) and `summary.txt`. `--dds-view` adds `view/dds/**`, a hardlink per texture whose body really is a DDS, so image viewers open them at no disk cost. `--convert` then runs `convert_export.py` in the same command, so the dump also grows the openable `view/` trees. `--only TYPE`, `--limit N`, `--named-only`, `--view-only`, `--jobs N`. |
+| `export_timpani_audio.py` | Dumps **every sound in every `.timpani_bank`** to MP3 inside the export: `view/mp3/timpani/<resource path>/<NNN>[_<id>].mp3`, unnamed banks under `_unresolved/<hash>/`, plus `_manifest.tsv` with each sound's section, id, codec, channels, rate, frames, duration, bank offset, size, mp3 path, bytes and whether it was truncated/stitched. Vorbis goes to ffmpeg as an Ogg stream on stdin, PCM as raw samples chosen from the WAVEFORMATEX; one ffmpeg per sound, `--jobs` at a time, resumable, `--dedupe` collapses the repeated sections. A sound longer than 32 KiB ships as a 32,768-byte head, and the tail is stitched back from `<bundle>.stream` by bitserial + page sequence (FINDINGS 71.5). `--only NAME`, `--limit N`, `--q A`, `--no-stitch`, `--force`. |
 | `convert_export.py` | Turns the dump into types you can just open: `view/png/**` (a `.texture` body is a DDS blob), `view/mp3/**` (`.ugg` is 16 bytes then an Ogg stream, through ffmpeg), `view/glb/**` (`.unit` -> glTF, using its companion `.bones` when it has one) and `view/level/**` (`.level` -> glTF, via `level_to_glb.py`: the scene is composed by walking the level's placed sub-levels - a room level is only its decoration layer and places its shell as `..._template` plus door-wall prefabs, so merging them turns a scatter of props into the full dungeon - editor/logic units such as the ~16,000-unit skydome are dropped, and the record's region-box field is not applied as a scale; see `--max-depth` / `--include-helpers` / `--apply-scale` on that tool). Unnamed rows land under `view/<kind>/_unresolved/`. The output extension is the kind's own, so `level` writes `.glb` too. Failures are counted, not fatal - cubemaps and BC6/BC7 defeat Pillow. A unit with `mesh_count == 0` (the logic-only `player`, blood decals, `carry_lights`, `ceiling_collisionbox`) is counted as **skipped**, not failed: there is no geometry to write. Each job gets its **own** temp file: `named/elias/*/audio/` is full of identical stems (`1_0_1.ugg`, `completed.ugg`, ...) and a stem-keyed temp path let parallel workers clobber and unlink each other's stream, which silently lost 10 of the 144 tracks on a clean rebuild. |
 
 What the dump actually contains, learned the hard way: `.texture` bodies begin with
@@ -367,7 +368,10 @@ python3 probe_resource.py --name characters/mummy_priest/mummy_priest \
 
 ## Subdirectories
 
-`resource_tools/` - the per-type resource read/write suite.  It is a **package** (16 modules)
+`resource_tools/` - the per-type resource read/write suite.  It is a **package** (17 modules -
+`timpani_tools.py` is the newest: the `.timpani_bank` container, both of its layouts, the
+68-byte per-sound header and the `.stream` stitch, per FINDINGS 71.  `selftest` walks every
+bank in an export and reports its layout)
 because these are imported by their neighbours rather than run, so a new resource-format tool
 belongs in a module here rather than in a new top-level script (6 scripts import this package).
 
