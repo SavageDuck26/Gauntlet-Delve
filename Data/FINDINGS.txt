@@ -4378,6 +4378,17 @@ NEXT STEPS (untested):
                       UNREACHABLE per the reachability audit)
     2e5799e5242acdee, 08958446a27515bf, c5e449bbe8eae132 - minimal bodies (13 KB / 8 KB /
                       1.1 KB), the shading environment and nothing else
+
+  AND TWO OF THEM HAVE A NAMED PARENT, which is the stronger handle than their own
+  strings: scanning every named level body for the u64 shows `3e4d2e68729bb41c` placed
+  by `modules/d01_lava/arena/lava_arena03` (so it is that arena's sub-level, and its
+  physics/interactable toggles are the arena's prop logic) and `c5e449bbe8eae132`
+  placed by **both** `modules/d01_lava/dungeon_tiles/lavarock_dungeon_tiles_master`
+  and `modules/d01_caves/dungeon_tiles/caves_dungeon_tiles_master` (so it is a dungeon
+  tile - a bare one, its body holding nothing but the shading environment).  The other
+  six are referenced by nothing that is itself named, and e1eac81d372142af by nothing
+  at all.  A name for a sub-level is a *slot* in its parent's table, so the parent plus
+  the placement is the direction to read next - not the child's strings.
 ================================================================================
   lua/dungeon/quilt_builder.lua decodes the level names:
 
