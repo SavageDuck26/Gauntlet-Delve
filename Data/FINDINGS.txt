@@ -10244,6 +10244,21 @@ FIXPOINT - EXHAUSTED AT EVERY GRANULARITY
   name neither the source files (which the BITSQUID-SOURCE-HASH already points at) nor
   the engine's audio resource namespace.
 
+  A FOURTH SWEEP, AND WHAT THE MASTER TURNED OUT TO BE (2026-10-25).  Every string in
+  every named and unresolved body (775,059 distinct, from all 9,000 exported files
+except the audio types, animation and particles - i.e. including `flow`,
+  `state_machine` and `unit`, whose bodies had never been hashed against this
+namespace) - **0 hits**.  And `audio/slayer.timpani_master` (dcb37be45f1596e3, 463,628
+  bytes) is not a bank wrapper but the **audio registry**: read at 4-byte stride it
+  contains **all 2,789 ids** (3,786 references - 2,262 once, 253 twice, 138 three
+  times...), i.e. it is where every event resolves, with per-record parameters
+  (floats like 1.0f, plus a preceding u32) and no strings at all.  Its header is
+  `{u32 magic 0x61914940, u32 32, u32 offsets...}`; the id-bearing records are packed
+  at 4-byte alignment, which is why an 8-byte scan finds only 1,565 of them - a
+  reminder that "the id is not in the file" needs the right stride before it is true.
+  Decoding those records is the open lead for *how* the game triggers its sounds (and
+  possibly how the seven bank sections relate), but not for their names.
+
   State after this round: 60 banks and 15,163 sounds mapped and dumped - 13,727
   Vorbis (9,675 complete as shipped, 4,028 heads stitched back from the sidecar,
   12,826 = 93.4% reaching their frame count) and 1,436 PCM - 0 encode failures,
