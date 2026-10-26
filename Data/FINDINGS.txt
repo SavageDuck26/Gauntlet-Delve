@@ -9918,7 +9918,15 @@ FIXPOINT - EXHAUSTED AT EVERY GRANULARITY
   36,979,063,859,727 (technique, flag-count) combinations because it walked all 43
   techniques at once (68.3/68.5); pinned to billboard, the same deep space is
   `billboard:<sorted subset of the 111 global flags>` at k>=5, which the `mutate
-  --chain-depth` mechanism enumerates without a candidate file.  That is why the chain work
+  --chain-depth` mechanism enumerates without a candidate file.
+
+  RUN, 2026-10-26 (k=5, the cheap half of that space): `billboard:` + every sorted subset
+  of the 111 global flags at k=5 - **128,164,707 candidates**, generated in 20 M-line
+  chunks and cracked on the GPU chunk by chunk (a 31 GB box must not hold the whole 19 GB
+  list at once) - returns **0**.  ~2.5 minutes, against the 36,979,063,859,727 that the
+  battery had to skip because it walked every technique at once.  k=6 (2,264,243,157) is
+  running at the time of writing; k=7 (22,595,442,000) is ~6 h at the same rate and is the
+  only part of the per-technique deep end left.  That is why the chain work
   has to come from the grammar and the one-flag neighbourhood, as 47/68/69 did - the
   body is not a shortcut.
 
