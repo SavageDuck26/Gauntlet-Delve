@@ -9920,13 +9920,21 @@ FIXPOINT - EXHAUSTED AT EVERY GRANULARITY
   `billboard:<sorted subset of the 111 global flags>` at k>=5, which the `mutate
   --chain-depth` mechanism enumerates without a candidate file.
 
+  A NOTE ON THE INSTRUMENT, measured 2026-10-26: the chunked candidate-file route (20 M
+  lines per chunk, generated in Python, cracked, deleted) does 2.26e9 candidates in ~17
+  minutes - fast enough, but ~330 GB of text written for k=6 alone, which does not scale to
+  k=7 (22.6e9 -> 3.3 TB) or to a second technique.  The engine's own `mutate
+  --chain-depth` expands the same subsets with no files at all, which is what the shader
+  battery used for depths 4-5 (68.3) and what a per-technique deep end should use.
+
   RUN, 2026-10-26 (k=5, the cheap half of that space): `billboard:` + every sorted subset
   of the 111 global flags at k=5 - **128,164,707 candidates**, generated in 20 M-line
   chunks and cracked on the GPU chunk by chunk (a 31 GB box must not hold the whole 19 GB
   list at once) - returns **0**.  ~2.5 minutes, against the 36,979,063,859,727 that the
   battery had to skip because it walked every technique at once.  k=6 (2,264,243,157) is
-  running at the time of writing; k=7 (22,595,442,000) is ~6 h at the same rate and is the
-  only part of the per-technique deep end left.  That is why the chain work
+  and it also returns **0** (2,264,243,157 candidates, 114 chunks, ~17 minutes).  k=7
+  (22,595,442,000) is the only part of the per-technique deep end left, ~2.8 h at the
+  measured chunk rate or minutes with `mutate --chain-depth 6`.  That is why the chain work
   has to come from the grammar and the one-flag neighbourhood, as 47/68/69 did - the
   body is not a shortcut.
 
