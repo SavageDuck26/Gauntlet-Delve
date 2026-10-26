@@ -10171,7 +10171,19 @@ FIXPOINT - EXHAUSTED AT EVERY GRANULARITY
   directory list per type crossed with `tokens_big` in the leaf slots - is the cheap
   next block for material / particles / unit / shader, at seconds per shape.
 
-  70.6 STILL OPEN.  `postail5` remains the one tier of the positional family never to
+    70.7 POSTAIL5 RAN, AND RETURNED NOTHING (2026-10-25).  The tier this project could never
+  afford was finally run on the box: started 13:31:45, finished 00:05:37 - **10 h 34 min**
+  of wall clock for 69,616,672,819,200 candidates (372 patterns), cap 7e13, against the
+  822 unresolved hashes, and it returned **0**.  Its control had been closed the same day
+  (check_token_tiers.py: 16/16, postail5 rebuilding achievement_icons/eye_for_an_eye_locked
+  byte-exact), so the zero is a measurement and not a misaligned sweep.  With that, every
+  tier of the positional family has run to its end, and the family is closed: pos4 +18,
+  pos5 +5, postail4 +3, postail6 +2, wide4 +1, wide5 +2, postail5 0 - the deep 5-token
+  space with its last slot drawn from the whole 1,300-token tail holds no name left in
+  the residual.  matches 6371 -> 6380 on the day (the nine from the pool nets), and
+  postail5 itself appended none.
+
+70.6 STILL OPEN.  `postail5` remains the one tier of the positional family never to
   have run, and it was re-sized against this catalogue: **69,616,672,819,200**
   candidates, not the 51.5e12 of 56.3 - the tier is a product of the corpus and the
   corpus has grown.  At the 1,887.2 M/s measured on the 4060 that is ~10.2 h, or
