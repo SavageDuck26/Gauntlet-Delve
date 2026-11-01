@@ -166,6 +166,7 @@ def main() -> int:
         count = doc['unit_table']['count']
         records = _decode_units(data, doc['unit_table']['offset'], count, 64)
         placed: dict[str, int] = {}
+        native_ok: list[str] = []      # placements the GAME resolves by name (9H.51)
         for rec in records:
             nm = names.get(rec['template_hash'][2:], rec['template_hash'])
             placed[nm] = placed.get(nm, 0) + 1
@@ -174,9 +175,17 @@ def main() -> int:
             hash_int = int(nm, 16) if nm.startswith('0x') else None
             if hash_int is not None and hash_int in units:
                 continue                                # our own unit, shipped in this bundle
+            if hash_int is None:
+                # A NAME THE GAME KNOWS IS A NATIVE UNIT (FINDINGS 9H.51).  The record resolved through
+                # the name database to a real game path (props/d01_caves/...), so the engine loads it
+                # from the game's own packages - the point of a `LIB_` entry with no template.  Only an
+                # UNNAMED hash has to be ours, and that is the case above.
+                native_ok.append(nm)
+                continue
             fail('the level places %s x%d and it is NOT a unit resource in this package'
                  % (nm, placed[nm]))
-        ours = sum(n for nm, n in placed.items() if nm not in NATIVE_RECORDS)
+        ours = sum(n for nm, n in placed.items()
+                   if nm not in NATIVE_RECORDS and nm not in set(native_ok))
         print('   the level payload is %d bytes, %d records (%d of them our units, %d native)'
               % (len(data), count, ours, count - ours))
         for nm, n in sorted(placed.items()):

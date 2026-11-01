@@ -76,6 +76,8 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
+import re
 import struct
 import sys
 from pathlib import Path
@@ -382,6 +384,127 @@ def load_names() -> Dict[str, List[str]]:
 OWN_UNITS: Dict[str, str] = {}
 
 
+def lib_master_bases(js) -> set:
+    """The base names that have a `LIB_` node in this scene (FINDINGS 9H.43, 9H.52).
+
+    A `LIB_` node is the master whose mesh the other objects of the same base name are instances of.
+    It is the ONLY thing that makes a kind instance - see dev_kind_key for the dev rule.
+    """
+    return {base_name(n.get('name', '')) for n in js.get('nodes', [])
+            if 'mesh' in n and n.get('name', '')[:4].upper() == 'LIB_'
+            and not ignored_node(n.get('name', ''))}
+
+
+def dev_kind_key(node, index: int, master_bases) -> str:
+    """DEV MODE: a node's unit key - its LIB_ master's base name, or a unique key of its own.
+
+    THE AUTHOR'S DEV RULE (2026-10-28): only `LIB_` entries become units, and an object is only an
+    INSTANCE of one when a `LIB_` master exists for its base name.  Everything else is its own unit,
+    so objects that share a name by accident never silently render as one of them - which is exactly
+    what the "51 of 52 node(s) use a DIFFERENT mesh than this unit is built from" warning was about.
+
+    The key carries the NODE INDEX because it is a KEY, never a Blender name: it is stable for a
+    given export, readable in the build log, and it cannot collide with another node's.
+    """
+    base = base_name(node.get('name', ''))
+    if base in master_bases:
+        return base
+    return '%s (node %d)' % (base, index)
+
+
+def dev_key_base(key: str) -> str:
+    """The POLICY name behind a dev key: 'Floor (node 812)' -> 'Floor'.
+
+    Roles, per-kind templates and collider edits are all keyed by the name the author uses, not by
+    the node, so the dev expansion resolves those with this and only the unit path is per node.
+    """
+    m = re.match(r'^(.*) \(node \d+\)$', key)
+    return m.group(1) if m else key
+
+
+def dev_name_overlaps(dmap: dict, master_bases) -> dict:
+    """DEV: base names with MORE THAN ONE node and NO `LIB_` master - the flag the author asked for.
+
+    Under dev mode those nodes are separate units, which is right: they ARE separate objects (and
+    often separate shapes - the "51 of 52 node(s) use a DIFFERENT mesh" warning).  But the NAME is
+    what a person uses to reason about the level, so the count is reported instead of hidden, and
+    this counts by NAME: a key is unique by construction, so counting keys - what this did first -
+    never fired at all.
+    """
+    out: Dict[str, int] = {}
+    for k in dmap.values():
+        if k in master_bases:
+            continue
+        out[dev_key_base(k)] = out.get(dev_key_base(k), 0) + 1
+    return {b: n for b, n in out.items() if n > 1}
+
+
+def dev_unit_tags(js) -> dict:
+    """{node index: unit key} from the tags the export wrote (blender_export_glb.tag_units, 9H.54).
+
+    The tag is INSTANCE-based, not name-based: the export resolves Blender's shared-object-data links and
+    writes the master's key onto the master and onto every object instanced from it, however differently
+    those objects are named (`Floor.001` is an instance of `LIB_caves_water_4c_4c_01`).  It has to be a
+    tag rather than a shared mesh index because `export_apply` gives each evaluated object a mesh of its
+    own - the data link does not survive into the GLB, the tag does - and because a master whose mesh has
+    several material groups exports as several meshes anyway.
+    """
+    out = {}
+    for i, n in enumerate(js.get('nodes', [])):
+        key = (n.get('extras') or {}).get('gauntlet_unit')
+        if key and 'mesh' in n and not ignored_node(n.get('name', '')):
+            out[i] = str(key)
+    return out
+
+
+def dev_orphan_masters(js) -> list:
+    """Tagged `LIB_` masters that NOTHING else is tagged with: [(node index, name, key)].
+
+    A master whose key appears on no other node has nothing to place, so it is NOT built and is reported
+    as `[WARN]` - the author's rule (2026-10-30).  Geometry-node scattering counts once the export has
+    realised it (`realize_instances`, 9H.54), so a bone master spread by `Distribute Everything` is not
+    an orphan.
+    """
+    tags = dev_unit_tags(js)
+    per_key = {}
+    for _i, key in tags.items():
+        per_key[key] = per_key.get(key, 0) + 1
+    out = []
+    for i, key in sorted(tags.items()):
+        node = js['nodes'][i]
+        if (node.get('extras') or {}).get('gauntlet_master') and per_key.get(key, 0) <= 1:
+            out.append((i, node.get('name', ''), key))
+    return out
+
+
+def dev_kind_map(js) -> dict:
+    """{node index: dev key} over every mesh node - ONE rule, shared by the level and the builders.
+
+    A node the export tagged carries its master's unit key (dev_unit_tags); every OTHER mesh node is its
+    own unit, keyed by its node index, so a dev build still covers everything.  Nodes the author marked
+    as not part of the build (9H.37) are absent, and so are orphaned `LIB_` masters, which are reported
+    instead of built.
+    """
+    tags = dev_unit_tags(js)
+    orphans = {i for i, _n, _k in dev_orphan_masters(js)}
+    out = {}
+    for i, n in enumerate(js.get('nodes', [])):
+        if 'mesh' not in n or ignored_node(n.get('name', '')) or i in orphans:
+            continue
+        # NOTE: a geometry-nodes HOST still defines the UNIT its instances share, so it stays in the
+        # map (9H.73); only its own PLACEMENT is skipped, in the placement loop below.
+        out[i] = tags.get(i) or '%s (node %d)' % (base_name(n.get('name', '')), i)
+    return out
+
+
+def dev_unit_slug(key: str) -> str:
+    """A dev key as one unit-path component: 'Floor (node 812)' -> 'floor_node812'."""
+    m = re.match(r'^(.*) \(node (\d+)\)$', key)
+    stem, idx = (m.group(1), m.group(2)) if m else (key, '')
+    slug = re.sub(r'[^a-z0-9]+', '_', stem.lower()).strip('_') or 'node'
+    return '%s_node%s' % (slug, idx) if idx else slug
+
+
 def resolve(base: str, by_base: Dict[str, List[str]]) -> Optional[str]:
     if base in OWN_UNITS:
         return OWN_UNITS[base]
@@ -415,6 +538,8 @@ def world_bounds(js: dict) -> Tuple[List[float], List[float]]:
             continue
         if ignored_node(node.get('name', '')):
             continue
+        if (node.get('extras') or {}).get('gauntlet_instanced'):
+            continue                  # geometry-nodes host: instances only
         t = node.get('translation', [0.0, 0.0, 0.0])
         q = tuple(node.get('rotation', [0.0, 0.0, 0.0, 1.0]))
         s = node.get('scale', [1.0, 1.0, 1.0])
@@ -621,6 +746,35 @@ def to_engine_position(t: List[float], deg_pos: int) -> List[float]:
     return x_rot(deg_pos, t)
 
 
+
+
+MIRROR_POSITIVE = bool(int(__import__("os").environ.get("MIRROR_POSITIVE", "0")))
+
+
+def placed_scale(node, deg_pos):
+    """A node's scale as the record must hold it, honouring a MIRROR copy's sign (FINDINGS 9H.72).
+
+    glTF cannot carry a negative node scale, so a one-axis mirror copy is exported with the
+    MAGNITUDES and its signed scale travels in extras (`gauntlet_scale`, written by
+    blender_export_glb.realize_mirrors).  A reflection has a negative determinant and no rotation can
+    express it, so the sign has to reach the record's scale or that quadrant renders as an unmirrored
+    copy - which is what a half-built wall looked like in game.
+    """
+    sc = (node.get('extras') or {}).get('gauntlet_scale')
+    if isinstance(sc, (list, tuple)) and len(sc) == 3:
+        if MIRROR_POSITIVE:
+            # TEST ONLY (FINDINGS 9H.78): keep the magnitudes, drop the signs.  If the quadrants that
+            # were missing in game now APPEAR (mirrored wrongly), the engine is ignoring a negative
+            # record scale and the fix is to bake the reflected geometry instead.
+            return [abs(float(v)) for v in sc]
+        # NO FRAME SWAP HERE.  `gauntlet_scale` comes from Matrix.decompose() in the AUTHOR's frame,
+        # and the engine record's scale lives in that same frame: measured, a plank's object scale
+        # (1.052, 0.956, 0.921) exports as the glTF node scale (1.052, 0.921, 0.956) and becomes the
+        # record scale (1.052, 0.956, 0.921).  Feeding the extras through to_engine_scale swapped y
+        # and z a second time, so every mirrored quadrant was squashed differently from its base -
+        # which is exactly what "the scaling is off for the planks" looked like.
+        return [float(v) for v in sc]
+    return to_engine_scale(node.get('scale', [1.0, 1.0, 1.0]), deg_pos)
 
 
 def to_engine_scale(s: List[float], deg_pos: int) -> List[float]:
@@ -1003,7 +1157,8 @@ def write_scratch(placed, out: Path, skeleton: Path, shading: Optional[str] = No
                   spawn: bool = True, skydome: bool = True,
                   ruler_kinds: Optional[List[str]] = None,
                   spawn_at: Optional[Tuple[float, float, float]] = None,
-                  unit_offsets: Optional[Dict[str, list]] = None) -> int:
+                  unit_offsets: Optional[Dict[str, list]] = None,
+                  default_material: Optional[str] = None) -> int:
     """Build a level that is ONLY our content, and say what went into it."""
     paths = unit_paths()
     corpus = shipped_material_map()
@@ -1028,10 +1183,24 @@ def write_scratch(placed, out: Path, skeleton: Path, shading: Optional[str] = No
     audit = {'n': 0, 'identity': 0, 'worst': 0.0, 'kinds': {}, 'bad': []}
     collide = {'n': 0, 'worst': 0.0}
 
+    # MATERIAL FALLBACK (FINDINGS 9H.77).  A unit the shipped corpus has never placed gets no
+    # override (0), so the engine uses the UNIT's own material - and a unit built from a glTF mesh
+    # references the AUTHOR's material names, which the game does not have.  It then draws in the
+    # renderer's missing-material magenta, which buries whole areas of the level and makes pieces look
+    # absent.  `--default-material UNIT` borrows that shipped unit's material for every such kind, so
+    # the geometry can actually be judged.
+    default_mat = None
+    if default_material:
+        default_mat = corpus.get(default_material)
+        if default_mat is None:
+            print('  material: --default-material %s is not a unit any shipped level places' % default_material)
+        else:
+            print('  material: kinds with no shipped entry borrow %s (%s)' % (default_material, default_mat))
+
     def record(p, i):
         mat = corpus.get(p['unit'])
         if mat is None:
-            mat = '0x%016x' % 0                # 0 means "no override" - never a NULL lookup
+            mat = default_mat or ('0x%016x' % 0)   # 0 means "no override" - never a NULL lookup
             unknown[p['unit']] = unknown.get(p['unit'], 0) + 1
         # EVERY quaternion that enters a record goes through the branch rule, whatever it came
         # from - `to_engine_rotation` and the recovery already return the branch, and the ruler
@@ -1503,9 +1672,20 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
           mesh_frame: str = 'auto',
           spawn_at: Optional[Tuple[float, float, float]] = None,
           unit_offsets: Optional[Dict[str, list]] = None,
-          spawn_at_node: Optional[str] = None) -> int:
+          rotation_fix: Optional[Dict[str, list]] = None,
+          dev_units: bool = False,
+          own_only: bool = False,
+          placements_frame: str = 'auto',
+          spawn_at_node: Optional[str] = None,
+          quilt_cull: Optional[Tuple[float, float, float]] = None,
+          quilt_origin: Optional[Tuple[float, float]] = None,
+          default_material: Optional[str] = None) -> int:
     js = read_glb(glb)
     by_base = load_names()
+    # DEV UNIT KEYS (FINDINGS 9H.52): only LIB_ kinds instance; every other mesh node is its own
+    # unit, keyed by its node index.  Computed ONCE from the scene, from the same shared rule the
+    # unit builder uses - the level and the units must agree about what a kind is or nothing lines up.
+    dev_keys = dev_kind_map(js) if dev_units else {}
 
     # WHICH WAY IS UP?  Two questions, and they are NOT the same one:
     #
@@ -1525,6 +1705,14 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
         # level stands up in the positive direction of it (the old behaviour).
         world_up = 2 * axis
         world_why = '%s; assuming +%s is up' % (why, 'XYZ'[axis])
+    if placements_frame != 'auto':
+        # THE PLACEMENTS' FRAME, FORCED.  The mesh frame has had an override since 9H.37; the layout's
+        # did not, and a scene with a single flat mesh voting the wrong way (quilt_test: 1 mesh pointing
+        # -Y) then had its placements rotated the opposite way from its meshes - so the orientation check
+        # skipped itself as "mixed" and the level came out flipped.  Forcing both from one config value
+        # is what makes a small, unrepresentative scene buildable at all.
+        world_up = {'y-up': 2, 'engine': 4}[placements_frame]
+        world_why = 'FORCED by --placements-frame %s' % placements_frame
     deg_pos = -x_deg_for(world_up) if world_up is not None else 0
     # The meshes live in the file's world frame unless the normals say otherwise - that is
     # the self-consistent case, and it is the conjugation.
@@ -1665,6 +1853,7 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
 
     placed: List[dict] = []
     unresolved: Dict[str, int] = {}
+    orphan_nodes: List[str] = []          # orphaned LIB_ masters: [WARN]ed, never placed (9H.54)
     # NODES THE AUTHOR MARKED AS NOT PART OF THE BUILD (an object whose name carries one of
     # IGNORE_NAME_SUBSTRINGS - working copies, scratch parts).  They are skipped everywhere and
     # reported as IGNORED, not as an unresolved unit name: the difference matters, because an
@@ -1678,6 +1867,23 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
     # export is baked), and a mismatch REFUSES the build rather than shipping a level whose crane
     # faces backwards - which is what the double-branched build did, invisibly, because only the
     # placements that carried their own rotation were affected.
+    # A NODE THAT OTHER NODES ARE INSTANCES OF IS A SCATTER TEMPLATE, NOT A PLACEMENT (9H.73).
+    # `realize_instances` writes gauntlet_instance_of on every copy, so the set is read off the
+    # file rather than guessed from names - the author's Planks host is a CURVE and carries no
+    # marker of its own, yet its unrealised stack was being placed in the middle of the hall.
+    # WHICH END OF AN INSTANCE PAIR IS THE CONTENT depends on the source's name (FINDINGS 9H.75):
+    #
+    #   LIB_ source      the source is a LIBRARY TEMPLATE (a bone master parked in the palette) and
+    #                    the copies are the content - skip the source, keep the copies;
+    #   anything else    the source IS the content - `Planks` is a CURVE with "Mult Curve Instancing",
+    #                    and its single realised copy is a DUPLICATE of the same evaluated geometry, so
+    #                    keep the source and skip the copy.  Skipping both removed the planks entirely.
+    instance_of = {str(n.get('name', '')): str((n.get('extras') or {}).get('gauntlet_instance_of'))
+                   for n in js.get('nodes', [])
+                   if (n.get('extras') or {}).get('gauntlet_instance_of')}
+    instance_sources = {src for src in instance_of.values() if src.upper().startswith('LIB_')}
+    duplicate_copies = {name for name, src in instance_of.items()
+                        if not src.upper().startswith('LIB_')}
     orient = {'n': 0, 'worst': 0.0, 'bad': [], 'skipped': 0}
     for idx, node in enumerate(js['nodes']):
         if 'mesh' not in node:
@@ -1685,10 +1891,29 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
         if ignored_node(node.get('name', '')):
             ignored_names.append(node.get('name', ''))
             continue
+        if (node.get('extras') or {}).get('gauntlet_instanced') \
+                or str(node.get('name', '')) in instance_sources \
+                or str(node.get('name', '')) in duplicate_copies:
+            # The thing belongs in the level as its INSTANCES, not as itself (FINDINGS 9H.73).
+            ignored_names.append(node.get('name', '') + ' (instance source)')
+            continue
         base = base_name(node.get('name', ''))
-        path = resolve(base, by_base)
+        if dev_units:
+            key = dev_keys.get(idx)
+            if key is None:                  # an ORPHANED LIB_ master: [WARN]ed, never placed
+                orphan_nodes.append(node.get('name', ''))
+                continue
+        else:
+            key = base
+        if own_only:
+            # ONLY WHAT THIS BUILD SHIPPED.  A partial (bisect) build must not place a unit it did not
+            # build: falling back to the shipped corpus there silently puts a NATIVE unit where our own
+            # was meant to go, and the level then references resources the bundle does not carry.
+            path = OWN_UNITS.get(key)
+        else:
+            path = resolve(key, by_base)
         if path is None:
-            unresolved[base] = unresolved.get(base, 0) + 1
+            unresolved[key] = unresolved.get(key, 0) + 1
             continue
         if baked and idx not in recovered:
             continue                  # no transform exists for it: dropped, and said so above
@@ -1697,7 +1922,7 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
             # meshes themselves and is already in the engine's frame - converting it again
             # would double-apply the frame change.
             t, q = recovered[idx]
-            s = to_engine_scale(node.get('scale', [1.0, 1.0, 1.0]), deg_pos)
+            s = placed_scale(node, deg_pos)
             placed.append({'unit': path, 't': t, 'q': q, 's': s, 'node': node.get('name', '')})
             orient['skipped'] += 1
             continue
@@ -1737,9 +1962,43 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
                 orient['bad'].append((node.get('name', ''), err))
         else:
             orient['skipped'] += 1
-        s = to_engine_scale(node.get('scale', [1.0, 1.0, 1.0]), deg_pos)
+        s = placed_scale(node, deg_pos)
+        # A NATIVELY-REFERENCED KIND'S UNIT IS IN THE GAME'S FRAME, NOT IN THE NODE'S (9H.51).
+        # The engine draws the UNIT's mesh, so for a kind whose unit is the GAME's own (an
+        # own_units entry with no template - the jump plate) a node rotation that exists only to
+        # compensate the AUTHOR's mesh frame is applied twice and the prop renders ~90 degrees off.
+        # Q (measured by check_native_unit_frame.py from the two vertex sets) maps the native
+        # unit's mesh onto the node's, so R_record = R_node . Q renders what Blender shows.
+        fix = (rotation_fix or {}).get(path)
+        if fix is not None:
+            q = list(_qmul(tuple(q), tuple(fix)))
+            orient['fixed'] = orient.get('fixed', 0) + 1
         placed.append({'unit': path, 't': t, 'q': q, 's': s})
 
+    if dev_units:
+        masters = sorted(lib_master_bases(js))
+        for _i, nm, key in dev_orphan_masters(js):
+            print('  [WARN] orphaned LIB_ master %-30s (unit %-24s) - nothing instances it, NOT built'
+                  % (nm, key))
+        counts: Dict[str, int] = {}
+        for k in dev_keys.values():
+            counts[k] = counts.get(k, 0) + 1
+        uniq = [k for k in counts if k not in set(masters)]
+        overlaps = dev_name_overlaps(dev_keys, set(masters))
+        flagged = sorted(overlaps)
+        print("  dev    : only LIB_ kinds instance - %d master kind(s), %d unique node unit(s)"
+              % (len(masters), sum(counts[k] for k in uniq)))
+        if flagged:
+            print("  dev    : *** %d name(s) overlap WITHOUT a LIB_ master - every one of those"
+                  " nodes is placed as its own unit (give the kind a LIB_ master to instance it):"
+                  % len(flagged))
+            for k in flagged:
+                print("             %-30s %d node(s)" % (k, overlaps[k]))
+    if orient.get('fixed'):
+        print('  orient : %d placement(s) carry a NORMALIZED rotation - the node\'s own, composed'
+              ' with the kind\'s measured unit frame (R_record = R_node . Q, FINDINGS 9H.51).'
+              '  The unit the engine loads for those kinds is the GAME\'s, so this is what makes'
+              ' the level render what Blender shows.' % orient['fixed'])
     if orient['n']:
         print('  orient : %d placement(s) checked against their node: every record reproduces'
               ' F * R_node * F^-1' % orient['n'])
@@ -1815,10 +2074,47 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
             for p in placed:
                 p['t'][2] += z_offset
             print('  align  : applied %+.2f to all %d placements' % (z_offset, len(placed)))
+        # ---- THE PIECE'S OWN CELLS (FINDINGS 9H.62) ------------------------------------
+        # A quilt piece is placed BY CELL and has to FIT the cells its name declares.  A scene
+        # usually holds more than the piece: a palette of props parked beside the hall, a
+        # reference rig, the compass.  Scaling all of that down to the cell box squashes the
+        # real geometry (a 6:1 aspect from a 1.1:1 scene), so the honest operation is to CULL:
+        # keep what is inside the box the name promises and drop the rest, saying what went.
+        if quilt_cull:
+            ns, ew, cell = quilt_cull
+            ox, oy = quilt_origin or (0.0, 0.0)
+            # THE BOX IS ANCHORED ON THE SCENE ORIGIN, not on the content's min corner: a piece is
+            # authored around its own origin (that is the cell corner the dungeon places it by), and
+            # anything far from it - a prop palette parked beside the hall, a reference rig - is NOT
+            # part of the piece.  In the engine frame x runs east-west, y north-south (Blender z),
+            # z is up with the SIGN FLIPPED from Blender y.  Blender axes are converted first, so
+            # the author can move the piece around the origin without the box moving with it.
+            lim_x, lim_y = ew * cell, ns * cell
+            inside, outside = [], {}
+            for p_ in placed:
+                px, py = p_['t'][0], p_['t'][1]
+                if (ox - 1e-3) <= px <= (ox + lim_x + 1e-3) and \
+                        (oy - lim_y - 1e-3) <= py <= (oy + lim_y + 1e-3):
+                    inside.append(p_)
+                else:
+                    key = p_['unit'].rsplit('/', 1)[-1]
+                    outside[key] = outside.get(key, 0) + 1
+            dropped = sum(outside.values())
+            print('  cull   : the piece is the %.0f x %.0f unit box at its origin (x 0..%.0f east-west,'
+                  ' y -%.0f..%.0f north-south);' % (lim_x, lim_y, lim_x, lim_y, lim_y))
+            print('           kept %d placement(s), dropped %d outside it%s'
+                  % (len(inside), dropped,
+                     (' (%s)' % ', '.join('%s x%d' % kv for kv in sorted(outside.items())))
+                     if dropped else ''))
+            if dropped and not inside:
+                print('  cull   : REFUSING - nothing is inside the piece box; check the box/units')
+                return 1
+            placed = inside
         return write_scratch(placed, out, skeleton or SCRATCH_SKELETON, shading,
                              spawn=spawn, skydome=with_skydome,
                              ruler_kinds=RULER_KINDS if ruler else None,
-                             spawn_at=spawn_at, unit_offsets=unit_offsets)
+                             spawn_at=spawn_at, unit_offsets=unit_offsets,
+                             default_material=default_material)
 
     data = decode_level((body or donor).read_bytes())
     before = data['entity_count']
@@ -2291,6 +2587,42 @@ def main() -> int:
                          'switch: an own unit built from this export is in the SAME mesh frame '
                          'as a native unit in it, because build_own_units.py applies the same '
                          'file -> engine change the engine\'s own meshes already carry.')
+    ap.add_argument('--rotation-fix', action='append', default=None, metavar='UNIT=X,Y,Z,W',
+                    help='a rotation to COMPOSE onto every placement of that unit: R_record = '
+                         'R_node * Q.  For a kind whose unit is the GAME\'s own (an own_units '
+                         'entry with no template) the engine draws the game\'s mesh, so a node '
+                         'rotation that exists only to compensate the AUTHOR\'s mesh frame is '
+                         'applied twice - Q, measured by check_native_unit_frame.py from the two '
+                         'vertex sets, cancels it (FINDINGS 9H.51).  Repeatable.')
+    ap.add_argument('--dev-units', action='store_true',
+                    help='DEV ONLY (FINDINGS 9H.52): only LIB_ entries become units, and an object '
+                         'is only an INSTANCE of one when a LIB_ master exists for its base name. '
+                         'Everything else is its own unique unit, keyed by its node index, so objects '
+                         'that share a name by accident never render as one of them. Names that '
+                         'overlap without a master are flagged. Pair it with build_level_mod.py '
+                         '--dev-units, which generates the matching unit list and paths.')
+    ap.add_argument('--default-material', default=None, metavar='UNIT',
+                    help="borrow this shipped unit's material for every kind the shipped corpus has "
+                         'never placed - those otherwise draw in the missing-material magenta')
+    ap.add_argument('--quilt-origin', default=None, metavar='X,Y',
+                    help='the level origin in engine coordinates: the CULL box is anchored on it (the '
+                         "scene's marker root), not on the world origin.")
+    ap.add_argument('--quilt-cull', default=None,
+                    help='keep only the placements inside the piece box, for a quilt piece: '
+                         '"WxL,cell" (e.g. 1x6,16 = one cell north-south by six east-west, 16 units '
+                         'a cell).  Anything outside - a prop palette parked beside the hall, a '
+                         'reference rig - is dropped and counted, instead of being squashed in.')
+    ap.add_argument('--own-only', action='store_true',
+                    help='place ONLY units named by --own-unit; anything else is reported unresolved and '
+                         'dropped instead of falling back to the shipped corpus.  This is what makes a '
+                         'partial (bisect) build consistent: the level never references a unit the '
+                         'bundle does not carry.')
+    ap.add_argument('--placements-frame', choices=('auto', 'y-up', 'engine'), default='auto',
+                    help='force the frame the PLACEMENTS are read in, the way --mesh-frame forces the '
+                         'meshes'"'"'s.  Needed when a scene has too few flat meshes for the measurement '
+                         'to be trustworthy (one floor tile voting -Y rotates the whole layout the '
+                         'wrong way), and it must agree with --mesh-frame or the orientation check '
+                         'skips itself as a mixed export.')
     ap.add_argument('--spawn-at', default=None, metavar='X,Y,Z',
                     help='with --scratch: put the player_spawn_marker exactly at these engine '
                          'coordinates instead of at the centre of the median floor tile.  '
@@ -2356,12 +2688,47 @@ def main() -> int:
               'built by build_own_units.py their meshes were moved onto their template\'s collider '
               'box, and without this file the whole level sits displaced by those vectors '
               '(FINDINGS 9H.41).')
+    rotation_fix = None
+    if a.rotation_fix:
+        rotation_fix = {}
+        for spec in a.rotation_fix:
+            if '=' not in spec:
+                raise SystemExit('--rotation-fix expects UNIT=X,Y,Z,W, got %r' % spec)
+            unit, vec = spec.split('=', 1)
+            vals = [float(v) for v in vec.replace(' ', '').split(',')]
+            if len(vals) != 4:
+                raise SystemExit('--rotation-fix %s needs four floats' % spec)
+            n = math.sqrt(sum(v * v for v in vals)) or 1.0
+            rotation_fix[unit.strip()] = [v / n for v in vals]
+        print('rotation fix: %d unit kind(s) compose an extra rotation onto their placements '
+              '(FINDINGS 9H.51)%s'
+              % (len(rotation_fix),
+                 ' - e.g. %s' % ', '.join('%s %s' % (k.split('/')[-1], [round(v, 4) for v in rotation_fix[k]])
+                                          for k in sorted(rotation_fix)[:2])))
+    quilt_origin = None
+    if a.quilt_origin:
+        try:
+            quilt_origin = tuple(float(v) for v in a.quilt_origin.split(','))[:2]
+        except ValueError:
+            print('--quilt-origin wants X,Y (engine), not %r' % a.quilt_origin)
+            return 2
+    quilt_cull = None
+    if a.quilt_cull:
+        m = re.match(r'^\s*([0-9.]+)\s*x\s*([0-9.]+)\s*,\s*([0-9.]+)\s*$', a.quilt_cull)
+        if not m:
+            print('--quilt-cull wants WxL,cell (e.g. 1x6,16), not %r' % a.quilt_cull)
+            return 2
+        quilt_cull = tuple(float(v) for v in m.groups())
     return build(Path(a.glb), Path(a.donor), Path(a.out), a.max_entities, a.z_offset,
                  a.body, a.keep_from, a.allow_logic, a.hide, a.align, offset, a.fit,
                  a.verbatim, a.keep_slot_transform,
                  a.scratch, a.skeleton, a.shading, not a.no_spawn, not a.no_skydome,
                  a.reference, not a.no_branch, a.rotation_ruler,
-                 a.mesh_frame, spawn_at, unit_offsets, spawn_at_node=a.spawn_at_node)
+                 a.mesh_frame, spawn_at, unit_offsets, rotation_fix,
+                 a.dev_units, a.own_only, a.placements_frame,
+                 spawn_at_node=a.spawn_at_node,
+                 quilt_cull=quilt_cull,
+                 quilt_origin=quilt_origin, default_material=a.default_material)
 
 
 if __name__ == '__main__':

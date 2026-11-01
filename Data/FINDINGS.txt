@@ -14304,3 +14304,1087 @@ THE SLOT BUG - the 60.16 probe was sweeping a space its own lists cannot fill.
   warning, for the third time in one session.  Bracket every pattern; kill the
   diagnostics before launching the real thing.)
 
+
+
+9H.51 A KIND THAT REFERENCES A GAME UNIT IS DRAWN IN THE GAME'S FRAME - SO A NODE ROTATION THAT
+      ONLY COMPENSATES THE AUTHOR'S MESH IS APPLIED TWICE
+
+The report (2026-10-26): the jump plates spawn, and in game they are rotated by what is equal to 90
+degrees about a horizontal Blender axis, the same on all five - while the placement and mesh audits
+passed.  It is the ONE kind on the Lost Mine level whose unit is not ours: its `own_units` entry has
+no template, so the engine loads the game's own `gameobjects/crests/super_jump_plate` (hash
+0x2b7129586c2270e3, 17,310 B, 2 mesh blocks, no node transforms - read from the game's bundle dump).
+
+MEASURED IN THE GAME'S OWN DATA.  That unit's mesh is FLAT and canonical: x,y = +-1.1787, z
+0.0000..0.2086 for the base and ..0.7369 for its raised octagon, so up is the engine's +Z.  The
+engine's own captures place it with PURE YAW quaternions only - (0,0,0,-1), (0,0,1,0),
+(0,0,+-0.7071,-0.7071) over 8 placements in crypt_arena01 - so the unit carries no tilt to correct
+and the placement's rotation is the only rotation.
+
+WHAT IT WAS.  The author's `LIB_Super Jump Plate` node carried -90 about X, which exists only to lay
+THEIR mesh flat: their plate mesh, taken from our own Z-up dump, is standing in the export (height on
+the file's Z, 2.357 x 2.357 x 0.738).  For a kind we build, node rotation x OUR mesh is what Blender
+shows, so that pairing is correct by construction.  For a kind that references the game's unit it is
+not - the game's mesh is already flat, so the compensating rotation lands on a mesh that does not
+need it and tips the plate 90 degrees.  The author fixed their side and the normal build renders the
+plates as authored.
+
+scripts/check_native_unit_frame.py MEASURES THE FRAME STEP.  It matches the native unit's vertex
+multiset against the node's mesh over the 48 signed axis permutations and reports Q, the rotation
+mapping the unit's mesh onto the node's.  On the fixed scene: `[x,y,z] <- [+1x, +1y, +1z]`, Q =
+identity, 238 of 241 vertices coinciding (three weld differently on import - the match is a signed
+PERMUTATION with those 238 behind it, which is what makes it a frame step and not a fit).  On the
+pre-fix scene the same tool reports `[x,y,z] <- [+1x, -1z, +1y]` = +90 about X, and R_node . Q = 0.00
+deg with the design vertex left on +Z: the healed placement is exactly the game's convention.
+`level_from_glb.py --rotation-fix UNIT=x,y,z,w` and the matching `rotation_fix` key in the mod JSON
+apply that composition (R_record = R_node . Q) when a scene needs it.  Nothing sets it today, so a
+normal build is byte-for-byte what it was.
+
+THE CLASS.  A kind whose unit is the GAME's is drawn from the game's frame, not the scene's, so a
+node rotation that compensates the author's own mesh silently becomes a double rotation - the same
+family as 9H.43.1 (a node that is not an instance of its master) and 9H.44 (a scale that follows the
+mesh's axes).  The pipeline copies the file faithfully; the PAIRING is what decides the result.
+Signs to watch: a LIB_ node whose rotation is exactly the frame change (a clean -90 about X), the
+120-degree-about-a-diagonal or (-1,-1,-1) signature of a viewport gizmo drag (9H.30's Stair.001), and
+any kind referenced natively.
+
+VERIFIED, NORMAL BUILD, 2026-10-26.  1526 of 1526 placements, per kind exact; every record
+reproduces the author's rotation (worst 0.021 deg); the 5 plates carry their authored rotations and
+every one's design vertex lands on +0.737 (+Z, flat, up) in the engine's own arithmetic; bundle
+verified and deployed.
+
+
+9H.52 DEV MODE: ONLY `LIB_` ENTRIES BECOME UNITS - EVERYTHING ELSE IS ITS OWN UNIQUE ONE
+      *** the author's rule, 2026-10-28 ***
+
+THE RULE.  For dev work the author asked for one thing: only `LIB_` entries should be turned into
+.units, everything else should stay a unique one, overlapping names should be ignored with dev flags,
+and an object should only be INSTANCED when a `LIB_` master is present for its base name.
+
+Before this, a KIND was every node sharing a base name (9H.43), so `Floor` (52 nodes, four different
+meshes) became ONE unit drawn from its first node - the source of the repeated warning
+
+    WARNING: 51 of 52 node(s) use a DIFFERENT mesh than this unit is built from
+
+and of a whole class of silent mismatches.  Under the dev rule those 52 become 52 units, and the
+same is true of every other overlapping name that has no master.
+
+WHERE IT LIVES.  One rule, in level_from_glb.py, shared by everything that groups nodes:
+
+    lib_master_bases(js)        the base names that HAVE a LIB_ node - the only kind that instances
+    dev_kind_key(node, i, ...)  a node's key: the master's base name, or `NAME (node INDEX)`
+    dev_kind_map(js)            {node index: key} over every mesh node, IGNORED nodes excluded
+    dev_key_base(key)           the policy name behind a key: `Floor (node 812)` -> `Floor`
+    dev_unit_slug(key)          a key as a unit-path component: `floor_node812`
+    dev_name_overlaps(map, m)   names with more than one node and NO master - the dev flag
+
+`level_from_glb.py --dev-units` places by that key; `build_own_units.py --dev-units` groups by it;
+and `build_level_mod.py --dev-units` GENERATES the list: a unit per key, a path per node, roles and
+per-kind templates and collider edits still resolved from the AUTHOR's name, the bundle resources
+written for every one, and the whole thing recorded in `<mod>/dev_run_mod.json` beside the real json
+so the build is reproducible.
+
+MEASURED ON THE AUTHOR'S SCENE (2026-10-28 23:25, 1538 mesh nodes):
+
+    18 LIB_ master kinds instance:  Elevator Chains 1281 nodes, Elevator Shaft 67, Topside Floor
+                                    Full 67, Floor Full Triangle 7, Floor No Tri Corner 6, ...
+    78 unique nodes                each its own unit
+    3 flagged overlaps             Floor 52, Road Top Wrap 3, Plane 2 - no master, so no instancing
+    the level                      1539 records = 1537 placements + our 2; every placement's
+                                    rotation reproduces its node (worst 0.021 deg); bundle deployed
+                                    and verified
+
+WHAT DEV MODE REVEALED IMMEDIATELY (which is the point of it).  `Plane` (node 1436) exports 68,888
+verts in ONE primitive - over the 65,535 a single mesh block may hold (9H.39) - so build_own_units
+refused, correctly, and the build stopped.  Under the old kind grouping that object was never built
+at all: the kind took its first node's mesh (`Plane.001`, 11,472 verts) and the big one silently drew
+as its sibling.  `build_level_mod.py --drop-oversized` now leaves such a node out, loudly, and lists
+it in the level as an unresolved name, so the rest of the level can be looked at while the object is
+split in Blender - which is the real fix.
+
+TWO THINGS THAT BIT, BOTH WORTH REMEMBERING:
+
+  * THE IGNORE RULE BELONGS INSIDE THE SHARED KEY MAP.  The first dev map did not exclude 9H.37's
+    ignored nodes, so the generated json asked for `units_..._throwaway_node1460.unit` - a unit the
+    level and the unit builder both skip by name and therefore never build - and the bundle failed
+    with `Resource source not found`.  A key that exists for an object nobody builds is a key that
+    fails at the last step, far from its cause.
+
+  * THE DRIVER'S JSON MUST SIT BESIDE THE MOD JSON, AND RECORD BOTH HALVES.  mod_bundle_builder.py
+    resolves every source relative to the json's OWN directory, so a copy under `build/` looked for
+    `units/` and the `.level` in the wrong place; and a json carrying the generated `resources` with
+    the ORIGINAL `own_units` is not reproducible - a rebuild from it would produce a different level.
+
+
+9H.53 THE VIEWABLE LIBRARY .BLEND: WHAT THE DUMP ALREADY HAD, AND THE JOINS THAT BUILD IT
+
+The author asked for one .blend holding every prop and block in the game, every material name with its
+diffuse attached, and the units wearing those materials.  scripts/blender_make_library.py builds it
+headlessly (`blender --background --python blender_make_library.py -- --dump <dump> --out <file>`),
+and the interesting part is how little it has to do: the dump `export_all_resources.py --convert`
+already produces holds everything else.
+
+WHAT THE DUMP HAS (measured 2026-10-28).  1,828 `unit` resources, of which 1,765 have a converted GLB
+- the remainder are units with NO GEOMETRY at all (`carry_lights`, `wisp_wizard`; the converter says
+`No meshes found`), which scripts/convert_missing_units.py reports rather than fails on.  1,577 UNIQUE
+material names among 4,050 manifest rows (the rest are the same material in other packages) with 1,576
+bodies dumped.  1,550 unique texture names among 4,771 rows, 1,544 of them with a PNG in
+`view/png/named`.  Level and quilt resources are excluded: a level is a placement list, not a shape,
+and the quilts ARE level files (`<env>_quilt_<shape>__<sides>__<v>`, 17.16).
+
+THE JOINS, AND WHY THEY ARE NAMES.  The ids in a material body matched NEITHER the manifest's
+`name_hash` NOR the hash database, in either byte order - they look like per-package texture indices -
+so a material's textures are found by name, which the data makes easy: a mesh block names its material
+(`m_cryptsmooth_floor_01`), material resources carry their own paths, and textures are named for what
+they are for (`_diff`, `_norm`, `_illum`, `_dark_diff`).  The resolver tries, in order: the same
+folder with a diffuse suffix; the same basename anywhere; then WALKS UP the folders
+(`blocks/d01_crypt/floors/x` -> `blocks/d01_crypt/cryptsmooth_floor_01_diff`), which is where the unit
+materials' textures actually live; and 848 of the units also have a material resource with their own
+path, which is tried first.  Every choice lands on the material (`gauntlet_diffuse`,
+`gauntlet_diffuse_match`) and in the build report, and an AMBIGUOUS case is REFUSED rather than
+guessed: `mummy_priest_bolt` stays grey instead of taking `mummy_priest_gold_diff`, because three
+diffs sit in that folder.  Units' own slots resolved exactly - the smoke run left zero `NO MATERIAL`.
+
+THE FRAME, FOR THE THIRD TIME.  The dump's GLBs carry the ENGINE's vertices (Z-up) inside a Y-up file,
+so Blender's importer tips every unit onto its side.  The builder rotates -90 about X and APPLIES the
+transform, so the .blend holds clean Z-up geometry and an object drops straight into an authored level.
+
+TWO SILENT TRAPS.  `Path.with_suffix('')` ate the last component of every resource name containing a
+dot and folded 682 of the 1,765 unit GLBs onto other keys (strip the extension exactly); and the
+unnamed-resource directory is `view/<kind>/_unresolved/`, with a leading underscore, so looking for
+`unresolved` finds nothing.  Both were introduced here and both were caught by counting the index the
+builder built against the files on disk - which is the check worth keeping.
+
+9H.53.1 THE LIBRARY'S TWO RULES SINCE: SKIP WHAT HAS NO TEXTURE, AND SPREAD WHAT IS LEFT OUT
+
+The author's rules (2026-10-29), and the trap they turned up.
+
+SKIP AND LOG.  Anything missing a texture is logged BY NAME and skipped: an object with no textured
+material on any slot is not placed (2,542 of them on the shipped set, each line naming the unit and the
+missing material, e.g. `SKIP NO TEXTURE armor_01 (unit props/d01_crypt/armor_01) missing: m_set2`), and a
+material resource whose diffuse cannot be found is not created at all (14,220 names, listed as
+`MISSING TEXTURE <name>`).  `--strict-textures` also drops an object that has SOME textures but not all;
+the default keeps it, because a prop with one textured and one plain slot is still worth looking at.
+
+SPREADING THEM OUT.  Every unit - its mesh parts TOGETHER, since they are one prop - is translated onto
+shelf rows: its AABB starts at the current position with its bottom on z = 0, the row advances by that
+unit's width plus --gap, and a unit that would cross --layout-width starts a new row whose depth is the
+deepest unit it held.  Translating an ORIGIN moves the whole bounding box, so a unit's internal
+arrangement is untouched and the cells are disjoint by construction.  Verified on the delivered file:
+2,077 objects in 781 units, 0 overlapping pairs between units.
+
+THE TRAP: `matrix_world` AND `bound_box` ARE STALE HEADLESSLY.  Both are computed by a depsgraph
+evaluation, and in a `--background` session that has just loaded or appended a file they can read as
+IDENTITY - bounds at the origin.  One cause, two opposite failures: a checker that reported 28,920
+overlapping pairs on a file whose objects were properly spaced, and (had the layout trusted those
+numbers) a layout that would have packed everything into one cell.  The fix in both places is the same:
+build the matrix from `location`/`rotation_euler`/`scale` and measure the MESH's own vertices - the
+builder bakes every transform into the mesh, so that IS the world AABB, and nothing is evaluated.
+`bpy.context.view_layer.update()` is NOT sufficient.
+
+9H.54 INSTANCE BASED UNITS: THE TAGS THE EXPORT WRITES, AND THE ORPHANS IT WARNS ABOUT
+
+THE AUTHOR'S RULES (2026-10-30), replacing the name-based grouping:
+
+  1. only `LIB_` objects become units;
+  2. anything INSTANCED from one is that unit, whatever it is called;
+  3. the dev flags keep building everything (every un-instanced object is still its own unit);
+  4. a `LIB_` master that nothing instances is NOT built and is reported as `[WARN]`.
+
+MEASURED ON quilt_test.  58 nodes / 56 mesh nodes / 40 meshes, 23 `LIB_` masters, and 16 of the 18
+instances are named DIFFERENTLY from their master - `Floor.001` is an instance of
+`LIB_caves_water_4c_4c_01` - so a name-based rule made every one of them a unit of its own.  Only 2 of
+the 23 masters had any instance at all until the geometry nodes were read (below); the other 21 are
+orphans and now produce `[WARN] orphaned LIB_ master LIB_Foo (unit Foo) - nothing instances it, NOT built`.
+
+WHY THE LINK IS A TAG AND NOT A SHARED MESH INDEX.  Blender's instance relationship IS the shared
+OBJECT DATA, and it is tempting to read it back from the GLB as a shared `mesh` index - but
+`export_apply=True` (9H.42) gives every EVALUATED object a mesh of its own, so the link does not survive
+into the file, and a master whose mesh has several material groups exports as several meshes anyway.
+Instead `blender_export_glb.py tag_units()` resolves the data links in Blender and writes
+`gauntlet_unit` (and `gauntlet_master` on the masters) as object custom properties, which
+`export_extras: True` puts on the glTF node.  `level_from_glb.dev_unit_tags()` reads them; anything
+untagged keeps its per-node dev key, so a dev build still covers every object.
+
+GEOMETRY NODES ARE INSTANCES TOO (the reason two masters looked orphaned).  `quilt_test` scatters the
+two bone masters with a `Distribute Everything` modifier - 34 evaluated instances, bone_02 x21 and
+bone_01 x13 - and the glTF exporter writes NO node for an instance, so the bones arrived with nothing
+instancing them and were warned as orphans.  `blender_export_glb.py realize_instances()` now makes every
+evaluated instance a real object before the export: `src.copy()` (so it shares the source's DATA - the
+instance link - and keeps the modifier stack), the instance's `matrix_world` as its placement, and only
+sources with an `instance_object` (collection instances are counted and reported).  Two traps: the
+depsgraph yields `DepsgraphObjectInstance` wrappers that are only valid DURING the iteration (holding one
+in a list raises `ReferenceError: ... has been removed`), and a realised copy must NOT be tagged as a
+master (`gauntlet_instance_of` marks it).
+
+A GAP THIS FOUND: `build_level_mod.py` never passed `--mesh-frame` on to `level_from_glb.py`, so the
+units could be built in one frame and the level read in another.  On `quilt_test` the single flat mesh
+votes -Y, which rotated the whole layout the wrong way and made the orientation check skip itself as a
+"mixed export".  `--placements-frame {auto,y-up,engine}` now pins the layout's frame the way
+`--mesh-frame` pins the meshes', and the driver passes both whenever the config pins one.
+
+RESULT (deployed): 74 tagged node(s) -> 21 units = 5 master units (the 2 bones, the jaw, the water tile,
+the ribcage) + 16 unique node(s) (14 `Cube`s, Planks and its realised instance); 72 placements all
+orientation-checked at 0.000 deg; 21 orphaned masters `[WARN]`ed and not built.
+
+9H.55 A BUILT LEVEL AS A QUILT PIECE: THE NAME IS THE CONNECTIVITY, AND THE WALLS ARE THE COLLIDERS
+
+The author asked for `quilt_test` to RUN AS A QUILT PIECE - open west-east, walls north-south.
+
+THE SCHEMA (17.16, from lua/dungeon/quilt_builder.lua): `<env>_quilt_<shape>__<up>_<right>_<down>_<left>
+__<variant>`, one letter per cell of each side, `x` wall / `e` through / `i` entrance / `o` exit, with
+len(up) == len(down) and len(right) == len(left).  A one-cell-deep straight hallway with solid north and
+south sides is therefore `x_e_x_e` - the same family as the shipped
+`modules/d01_caves/quilts/base/caves_quilt_straight__x_e_x_e__01` (33 of the 499 shipped quilt names carry
+that pattern; `e_x_e_x` is the perpendicular piece).
+
+WIRED: the level resource is shipped at
+`modules/d01_caves/quilts/base/caves_quilt_straight__x_e_x_e__99_quilt_test`; `build_level_mod.py` parses
+any `_quilt_` level path and SPELLS THE SIDES OUT in the build log (`quilt : caves "straight" (...)
+N:wall E:through S:wall W:through`), refusing a name that breaks the length rule; and the walls get the
+BLOCKER collider rather than the floor one - `physics: {"Cube": "collision"}` in the mod json, which is
+what makes the piece a hallway and not a room of walk-through props (a unit's collider IS its template's
+trailer, 9H.19).  The loader side is two lines in the CustomRun layout:
+`environment = "d01_caves"` plus the quilt path in `fixed_modules`, because the layout builds the module
+path as `modules/<environment>/<module>`.
+
+9H.55.1 A NEW QUILT PIECE IS NEVER PLACED - THE FLOOR LAYOUT LISTS THE PIECES BY NAME
+
+The author shipped a quilt-named level and saw nothing spawn.  Correct: the dungeon does not enumerate
+quilt RESOURCES.  Every floor layout carries an explicit list, and the compiled Lua still spells it out -
+`lua/dungeon/layouts/caves_floor_08.lua` reads, straight out of its strings:
+
+    quilt_cluster  environment = d01_caves   floor_type = ruins_campaign
+      quilts.exits / .entrances / .encounters.{small,medium,large}_encounter_rooms
+      quilts.fillers = { turn_down_left = {caves_quilt_turn__x_x_e_e__0N_civilization ...},
+                         straight_horiz_short = { caves_quilt_straight__x_e_x_e__02_civilization,
+                                                  caves_quilt_straight__x_e_x_e__01_civilization },
+                         straight_horiz_long, straight_vert_short/long, roof_filler, ... }
+      quilts.defaults.path = "modules/d01_caves/quilts/base/"
+
+so a piece is placed only if a layout NAMES it.  Our piece has to be shipped AT a listed name - a
+replacement, not an addition.  `modules/d01_caves/quilts/base/caves_quilt_straight__x_e_x_e__01_civilization`
+is listed by exactly three layouts: `caves_floor_08` (the only `ruins_campaign` layout, i.e. the campaign's
+procedural ruins floor), `caves_endless_02_ruins` and `caves_endless_04_ruins_mixed`.  Shipping there means
+the generator places OUR hallway wherever it would have placed that short straight piece.
+
+WHAT IS STILL UNPROVEN, and one step to prove it: whether OUR bundle wins the resource lookup against the
+game's own package for the same name.  Loading the isolated `custom_duckomp` floor settles it - that floor
+loads the same piece name by hand, so if the hallway appears there the bundle wins, and if it does not the
+loader has to prioritise our package.
+
+AND A SIZE CAVEAT: a quilt piece is ONE CELL of the dungeon grid.  `quilt_test`'s contents span about
+144 x 26 x 95 units (the Distribute Everything scatter), so as a test piece it will spill into its
+neighbours; a real piece wants the scatter inside one cell.
+
+9H.56 THE BLOCKER TEMPLATE IS THE PRIME SUSPECT FOR THE QUILT LOAD CRASH (OPEN)
+
+The quilt piece crashed on load twice: with everything (21 units) and with the WALLS ALONE (14 units, no
+bones, no planks).  The level itself loads in both cases (`level: stored 72/14 unit(s)`), so the fault is
+in a UNIT's data - and the fault itself is an animation channel blender (`FUN_0041c800`, NULL source array
+at `*(int *)(param_3 + 8)`, reached from `FUN_0041c670` via the `"default"` animation-state lookup in
+`FUN_00629fe0`), i.e. `access read at 00000000` at RVA 0x1C846.
+
+WHY THE COLLISION TEMPLATE IS THE SUSPECT: `0x432ffd51ba8d0fc3` (164 B, nav 'blocker') had NEVER been
+worn by a unit in a level that loaded - the Lost Mine's `physics` only mapped `Floor -> walkable`, so every
+kind there fell back to the default `none` template (80 B, nav 'floor').  The walls-only build was the
+first level to wear the blocker trailer, and it crashed.  The author's instruction is therefore the right
+test: build with NO collision roles at all (`physics: {}` in the mod json -> every unit on the 80 B floor
+trailer) and see whether the piece loads.  If it does, the blocker trailer is the bug; if it still
+crashes, the next suspects are the 34 realised bone instances, the water tile, or the planks.
+
+ALSO STILL TRUE, and scene-side rather than builder-side: `Dist plane` is a geometry-nodes HOST, so its
+own evaluated mesh is empty and no floor unit exists - the build warns about the object with no mesh and
+skips it.  A quilt piece needs a floor with real polygons.
+
+9H.57 THE QUILT LOAD CRASH, MEASURED: LevelResource.object_set_names AND A LEVEL THAT IS NOT PIECE-SHAPED
+
+The crash is NOT the colliders (rebuilt with physics {} - every unit on the 80 B floor trailer - and it
+crashed the same way) and NOT our unit data (all 72 placements resolve to our own package).  The newest
+signature:
+
+    exception 0xC0000005 at 0042de64  RVA 0x0002DE64      access read at 0000005c
+
+0x42DE64 is FUN_0042de60: `return *(undefined4 *)(param_1 + 0x5c);` - a bare getter, so param_1 is NULL.
+Its caller FUN_004c7630 is a Lua binding, and its registration block names every sibling:
+
+    FUN_00457f40("LevelResource", "object_set_names",           FUN_004c7630, 0);   <- the crash
+    FUN_00457f40("LevelResource", "unit_indices_in_object_set", FUN_004c7970, 0);
+    FUN_00457f40("LevelResource", "unit_indices",               FUN_004c7880, 0);
+    FUN_00457f40("LevelResource", "unit_position",              FUN_004c7a50, 0);
+    FUN_00457f40("LevelResource", "unit_rotation",              FUN_004c7af0, 0);
+
+so the engine was in `LevelResource.object_set_names(<level name>)`: it pushes the "level" tag, takes the
+Lua argument as a resource name, resolves the level, and dereferences +0x5c - the level's OBJECT SET name
+array - without a NULL check.  The callers' string tables identify the Lua side: `lua/dungeon/
+dungeon_graph_builder.lua` (level_path, object_sets, prepare_room_map, DungeonAux, grid,
+corridor_collection) and `lua/dungeon/dungeon_generator.lua` (load_level, object_sets, array_find,
+remove_all_where).  A NULL here means the level the dungeon asked about did not resolve.
+
+AND THE MEASURED REASON IT CANNOT: a quilt piece is a different KIND of level body.  Decoded side by side,
+`modules/d01_caves/quilts/base/caves_quilt_straight__x_e_x_e__01_civilization.level` carries
+
+    metadata/object-set section   10 x 12-byte records, shading_environment = modules/d01_caves/shading_environment
+    u32[4] section                308 B
+
+while ours (built by `--scratch` from level_24abcdf4b1fb4d4a, a minimal hub skeleton) carries
+
+    metadata                      2 x 56-byte records, shading_environment = core/rendering/default_outdoor
+    u32[4] section                8 B
+
+- no object-set table at all, and the wrong shading environment.  `object_set_names` and
+`unit_indices_in_object_set` read exactly that table, so our piece cannot answer as a quilt piece.
+
+AND POINTING `build.skeleton` AT THE QUILT PIECE CHANGES NOTHING (measured: the rebuilt level is
+byte-identical, 6848 B, still core/rendering/default_outdoor).  `write_scratch` does not copy the
+skeleton's sections - it writes its own fixed shape and only uses the skeleton's offsets - so the fix is a
+BUILDER feature, not a config value: the scratch writer must take the level's sections (object sets,
+shading environment) from a piece-shaped donor and replace only the unit table.  Until it does, a level
+built for a quilt slot is structurally a hub-room level and the dungeon's graph builder dereferences NULL.
+
+9H.59 A QUILT PIECE IS DECLARED IN CELLS: 16 UNITS EACH, AND THE NAME HAS TO BE EARNED
+
+MEASURED CELL SIZE.  The game's own straight pieces give it away: `caves_quilt_straight__x_e_x_e__01_
+civilization` (1 cell wide) has placements spanning 16.2 x 16.0 units and `..._xx_e_xx_e__01_civilization`
+(2 cells wide) 32.2 x 16.0 - so len(up)==len(down) counts 16-unit cells ACROSS the piece and
+len(right)==len(left) 16-unit cells ALONG it.  A west-east hall that is 1 cell wide and 6 long is therefore
+
+    caves_quilt_straight__x_eeeeee_x_eeeeee__01_<variant>
+
+i.e. up/down = 'x' (walls, 1 cell wide), right/left = 'eeeeee' (through, 6 cells long) - and the builder now
+spells that out per cell (`E:through+through+through+through+through+through`), so the declaration is
+readable in the log instead of only in a file name.
+
+AND THE NO-SUCH-PIECE FACT: the corpus has NO west-east straight longer than ONE cell.  Every caves, crypt
+and lava straight is `x_e_x_e` (1 wide) or `xx_e_xx_e` (2 wide); the 3-length sides in the corpus belong to
+ROOMS (`xox_xex_xix_xex`).  So a 6-cell straight is NEW content: legal per the schema, but no campaign
+floor lists it, and only a custom layout can place it until a floor's filler list names it.
+
+THE GRID SNAP (`snap_level_to_grid`, build_level_mod.py).  A piece is placed BY CELL, so its contents have
+to start at the cell-grid corner the dungeon puts the piece at - not where the scene happened to be.  The
+step shifts every placement so the content's minimum corner is (0, 0), and then REPORTS the extent against
+the cells the name declares, because a piece that does not fit its own name overlaps its neighbours no
+matter how correct the units are.  On the author's 6-cell hall it says:
+
+    grid : snapped by (-0.00, +82.02) so the content starts on the piece origin
+    grid : content 111.38 x 97.66 x 10.48 units = 6.96 x 6.10 cells; the name declares 1 wide x 6 long
+    grid : *** the content EXCEEDS its declared cells: it will overlap its neighbours.
+           Scale the scene (or confine the scatter) to 16 x 96 units.
+
+so the LENGTH is nearly right (6.96 cells for a 6-cell name) and the WIDTH is six cells where the name
+promises one: the scatter has to come inside a single cell.  `--offset` on level_from_glb does NOT do
+this in --scratch mode (it is the donor-align path), which is why the snap lives in the driver.
+
+9H.60 WHICH QUILT AXIS IS WHICH, AND WHAT A NAME ACTUALLY COUNTS
+
+The four groups in `<env>_quilt_<shape>__<up>_<right>_<down>_<left>__<variant>` are the cell rows of the
+four SIDES, and a side row runs ALONG the side: the `up` row (the north edge) runs EAST-WEST, the `right`
+row (the east edge) runs NORTH-SOUTH.  So len(up) == len(down) is the piece's extent EAST-WEST and
+len(right) == len(left) its extent NORTH-SOUTH - the opposite of reading them as "width" and "height" in
+the north-south/east-west sense.  The game's own 2-cell piece settles it: `xx_e_xx_e` = up xx, right e, and
+its placements measure 32.2 x 16.0 units, i.e. two cells along x (16.2 each) and one along y.
+
+In the engine frame the axes are: x EAST-WEST, y NORTH-SOUTH, z up - and y is the author's Blender z
+while engine z is MINUS the author's Blender y (`to_engine_position`: engine = (x, z, -y)).
+
+A hallway six cells east-west and one north-south is therefore
+
+    caves_quilt_straight__xxxxxx_e_xxxxxx_e__01_<variant>
+
+six WALL cells on each of its north and south edges, one THROUGH cell at each end.  `x_eeeeee_x_eeeeee`
+(the first attempt) declared the opposite: one cell east-west and six north-south, i.e. a 1-wide, 6-DEEP
+hall - a shape no corridor wants, which is why the dungeon never selected it.
+
+9H.61 WHY "DECLARE IT 1x1 AND LET IT OVERFLOW" IS NOT A FIX
+
+Naming a six-cell hall `x_e_x_e` does make it selectable (floor 08 lists that name), but the content then
+overruns five cells the graph is also filling, so every neighbour overlaps it.  It is a test trick, not a
+design: the name and the cells have to agree.
+
+9H.62 `--quilt-cull`: SHIP THE PIECE, NOT THE WHOLE SCENE
+
+A scene holds more than the piece - a palette of game props parked beside the hall, a reference rig, a
+compass.  Rescaling all of it into the cell box distorts the real geometry (a 1.1:1 scene asked to be 6:1),
+so `build.quilt.auto_scale: "cull"` instead KEEPS what is inside the piece box and DROPS the rest, printing
+both counts and every dropped unit.  The box is anchored on the SCENE ORIGIN (x 0..EW*16 east-west,
+y +/-NS*16 north-south), because a piece is authored around its own origin - anchoring it on the content's
+min corner drags the box onto whatever object happens to be furthest south, which is how the first attempt
+kept the palette and dropped the hall's floors.  `fill` and `fit` remain for scenes that really are the
+whole piece; `none` snaps only.
+
+On the author's quilt_test: 55 placements -> 32 kept, 23 dropped (the LIB_ palette: bones, ribcage, jaw,
+water, pillars, jump plate, topside floors, elevator parts), content 53.14 x 14.06 units = 0.88 x 3.32
+cells inside a 1 x 6 declaration - it fits, it is not squashed, and the hall is 3.32 cells long because the
+scene has seven 8-unit tiles on that axis, not twelve.
+
+9H.63 WHY A WELL-NAMED, WELL-SHIPPED PIECE STILL NEVER LOADS: IT HAS TO REACH ITS THROUGH CELLS
+
+Everything about the shipping was right and checkable - the bundle holds the level at exactly the path the
+layout names (3,488 bytes, 57 resources), every unit wears a trailer that agrees with its template, and the
+live `lua/dungeon/layouts/lookup.lua` registers the floor as the debug floor "Duckomp - Custom (quilt piece)"
+with `environment = d01_caves` - and the piece still never appeared.  Two independent reasons:
+
+1. NO CAMPAIGN FLOOR LISTS IT.  A six-cell east-west straight exists nowhere in the corpus, so no shipped
+   floor's filler list can name it (9H.55.1): the campaign generator can never select it, whatever the
+   bundle ships.  The debug floor is the only route that names it directly.
+
+2. THE HALL DOES NOT SPAN ITS OWN CELLS.  A straight piece is placed by its cells and then CONNECTED: the
+   dungeon walks in at one END CELL and out of the other.  The author's hall runs x 0.00 .. 53.14 units of
+   a 96-unit (six-cell) piece, so its east through cell is empty floor - there is nothing to walk out of.
+   A piece that stops short of a through cell is not a shorter straight, it is an unusable one, and the
+   generator declines it without a word in the log.
+
+The builder now prints the ends on every run, so this cannot be discovered in game again:
+
+    grid : through ends (east-west): west 0.00/0, east 53.14/96
+    grid : *** the hall does not REACH both through cells: it runs 0.00..53.14 of a 0..96 box.
+
+To fill a six-cell piece the floor has to span 96 units: twelve 8-unit tiles on that axis, seven today.
+
+9H.64 TESTING A PIECE IN caves_floor_08: SERVE THAT FLOOR ITS OWN QUILT TABLE
+
+The route to getting a NEW quilt piece placed in an EXISTING campaign floor is the loader's QuiltExtras
+mod, not the bundle: it hooks `require` and returns our copy of `lua/dungeon/layouts/<floor>` in place of
+the compiled one, falling back to the shipped file if ours will not compile.  caves_floor_08 is a QUILT
+floor (root = quilt_cluster, no fixed_modules, 9H.55.1), so serving our table changes only which pieces it
+DRAWS - nothing the campaign needs is removed.  The opposite is true of the scripted floors
+(crypt_floor_01/04/07/10, caves_floor_10, every colosseum), which name the rooms they must contain and
+must never be served a quilt in their place (9H.13).
+
+WHAT WAS DONE
+  * QuiltExtras was built in the loader repo but NEVER DEPLOYED to the game (mods/functions held only
+    ActorProbe, AutoLoadTest, CustomRun, HubDeps, LevelProbe, PkgTrace).  It is now copied to
+    mods/functions/QuiltExtras.
+  * layouts/caves_floor_08.lua = the endless-caves table (real pieces, so the floor still generates and
+    connects) with max_rooms = 2, the campaign exit chain removed, and OUR piece added to
+    fillers.straight_horiz_long with supply = 8 beside one shipped piece - so most long horizontal
+    straights on floor 08 are ours.
+  * OVERRIDES["lua/dungeon/layouts/caves_floor_08"] = "caves_floor_08.lua" in both copies of
+    script_main.lua.  Remove that one line to restore the shipped floor.
+
+AND THE PIECE NOW SPANS ITS CELLS.  `auto_scale: "cull_fill"` = cull to the piece box (9H.62) then scale
+per axis to fill it - the author's call, distortion included:
+
+    cull : the piece is the 96 x 16 unit box at its origin; kept 32 placement(s), dropped 23 outside it
+    grid : auto-scaled fill by x 1.8066, y 1.1383 (per-placement scale included)
+    grid : content 96.00 x 16.00 x 5.60 units = 1.00 wide x 6.00 long cells; the name declares 1 x 6
+    grid : through ends (east-west): west 0.00/0, east 96.00/96
+
+i.e. 1.81x along the hall and 1.14x across it, reaching both through cells (9H.63) - which is what makes
+it placeable at all.  The scene is 53.14 units of hall in a 96-unit piece; scaling is what closes that.
+
+9H.65 THE LEVEL-LOAD CRASH OF 2026-10-30: A TRANSFORM LEAD WRITTEN 4 BYTES INTO THE POINTER TABLE
+
+The log says exactly where it died - and it is not the quilt system:
+
+    [QuiltExtras] serving our caves_floor_08.lua for lua/dungeon/layouts/caves_floor_08
+    [ActorProbe] World.load_level(modules/d01_caves/quilts/entrances/...__03, (-96,-96,0))
+    [LevelProbe] level from World.load_level(): LevelAux.units_recursive -> 43 unit(s)     <- entrance OK
+    [ActorProbe] World.load_level(modules/d01_caves/quilts/base/...xxxxxx_e_xxxxxx_e..., (-64,-64,0))
+    <crash>
+
+    exception 0xC0000005 at 005fea5a  =  rep movsb inside FUN_005fea30 (memcpy)
+
+which is the 9H.23.2 signature: the per-unit pointer table.  It starts 24 bytes past the record table
+(`u32[3] == 128 + 72N + 24`), holds 4 bytes per unit, and each entry is used as a SELF-RELATIVE POINTER
+whose target is memcpy'd.  Overwrite one entry with float bits and the load copies from a garbage address.
+
+WHAT DID IT.  The auto-scale, added an hour earlier, wrote each placement's scale to the wrong slot for
+the LAST record.  A record is 72 bytes but its transform lead is 76 (flag + scale + padding), so the engine
+reads lead i at record i+1's +0 (`shift_leads_forward`):
+
+    record i's scale IS at 128 + 72*i + 76
+
+For i = N-1 that is `table_end + 4`, inside the 24-byte tail.  The code had `table_end + 28` - FOUR BYTES
+PAST THE TAIL, i.e. the first two floats of the pointer table, which then read `1.807, 1.138` instead of 0.
+So the crashes had nothing to do with the quilt cells, the culling or the floor override: the level was
+being corrupted by the scaling step, in the one record whose lead is not written where the others are.
+
+FIXED: `scale_slot(i) = 128 + 72*i + 76` for every record - one formula, no special case - and the writer
+now REFUSES to write a level whose pointer table is not all zero.  Verified on the shipped file: 34 units,
+table_end 2576, pointer table at 2600 all zero, record 0 flag 0.0, and the tail reads
+{w 1.0, scale 1.807, 1.138, 1.0} - the engine's own expectation for the last unit.
+
+ALSO FOUND, WHILE READING THE LOG: THE LOOKUP OVERRIDE WAS DEAD
+
+    [ERROR] [LuaHooks] executing script 'CustomRun/layouts/lookup':
+            ...:974: attempt to call global 'sprintf' (a nil value)
+
+The loader's Lua environment has no global `sprintf` (the game's does).  The table built far enough to
+have every campaign floor, then died in the `packages` loop - so `layout_info.packages` was never set and
+no `DUNGEON_LAYOUTS[id]` alias was installed, which is why the debug floor "Duckomp - Custom (quilt
+piece)" could not be found in any menu: it never existed.  Fixed with `local sprintf = string.format` in
+both copies of the file.  Lesson: a Lua override that throws is silent unless you read lane [ERROR] lines.
+
+9H.66 MIRRORED GEOMETRY IS AN INSTANCE OF ITS OWN MODEL, NOT BAKED DUPLICATE GEOMETRY
+
+The author's hall walls are QUARTER models: 14 objects carry a MIRROR modifier with
+`use_axis = (True, True, False)`, `mirror_object = LEVEL_MIDPOINT`, `use_mirror_merge = True`.  With
+`export_apply = True` each came out as a SECOND, unique mesh (14 objects -> 14 unrelated units, the
+geometry shipped twice) and nothing in the file said the two halves were the same model.
+
+`realize_mirrors()` in blender_export_glb.py now runs BEFORE `tag_units()`: it removes each MIRROR
+modifier and adds a COPY OBJECT that SHARES the model's data - same mesh, so the dev rule keys both on
+one unit - whose matrix is the mirror (mirrored in the MIRROR OBJECT's frame when one is set, in the
+object's own frame otherwise).  Both are tagged `gauntlet_unit`; the copy is marked
+`gauntlet_instance_of` so it is never mistaken for a master.  `--no-mirrors` restores the old export.
+
+A TWO-AXIS MIRROR IS A PURE ROTATION, which is why nothing needs a negative scale: diag(-1,-1,1) has
+determinant +1, i.e. 180 degrees about the mirror plane's normal.  Blender's glTF exporter cannot keep a
+node's negative scale anyway (it drops it, or bakes it into the mesh), so a one-axis mirror would have to
+be carried some other way; these two-axis ones are expressible as rotation + positive scale and survive
+the export intact.  (`use_mirror_merge` is not reproduced - the halves are two objects, so the seam is
+visible rather than welded.  Invisible where they overlap, a hairline where they do not.)
+
+MEASURED on the author's re-export (77 objects, 35 geometry-node instances, 14 mirrors):
+
+    [export] instances: 35 evaluated instance(s) realised as objects
+    [export] mirrors:   14 MIRROR modifier(s) become instances of their own model (shared mesh)
+    [export] units:     92 object(s) tagged, from 35 LIB_ master data block(s)
+    units   : 44 own kind(s)                        (was 51 before the mirror pass)
+    level   : 89 records = 87 placements + 2 of ours, 8,108 bytes
+    kinds   : 21 distinct unit kind(s), 4 from the shipped corpus   -> 19 kinds are INSTANCED
+    grid    : content 96.00 x 16.00 = 1.00 wide x 6.00 long cells; the name declares 1 x 6
+    grid    : through ends (east-west): west 0.00/0, east 96.00/96
+    per-unit pointer table all zero: True          (the 9H.65 guard)
+
+so the mirror halves now cost one unit each instead of one unit pair each, and every placement carries
+its own transform from the scene - which is what the shape of the level was always supposed to be.
+
+9H.67 THE SPAWN, WHEN NOTHING IN THE SCENE IS A `floors/` UNIT
+
+The spawn marker was put at (0,0,0) - the CORNER of the piece, in the air - because the heuristic centres
+on "the median tile of the units whose path looks like a floor" and this scene has no such unit: the hall
+is built from `Cube`.  What the build printed was a warning, not an error, so it shipped:
+
+    spawn : WARNING - none of our units looks like a floor, so the spawn marker goes to (0.0, 0.0, 0.0)
+            and the player may start in the air
+
+FIX: `build.spawn_node` names a GLB node and the marker goes there (`--spawn-at-node`).  LEVEL_MIDPOINT is
+the right one for this piece - it is in the middle of the hall on the floor surface, and it is also the
+object the MIRROR modifiers mirror about, so it is the one point the level is symmetric about already.
+Move that object in Blender and the spawn follows the scene.
+
+THE SECOND BUILD OF THE RE-EXPORTED SCENE (10 units, 85 placements, 5 own units shipped):
+
+    [export] mirrors: 13 MIRROR modifier(s) become instances of their own model (shared mesh)
+    cull  : the piece is the 96 x 16 unit box at its origin; ...
+    spawn : the marker at (28.2, 8.2, 2.0)   <- LEVEL_MIDPOINT, mid-hall, on the floor
+    level : 87 records = 85 placements + 2 of ours
+    kinds : 10 distinct unit kind(s), 4 from the shipped corpus     -> 85 placements over 10 kinds
+    grid  : content 96.00 x 16.00 = 1.00 wide x 6.00 long cells; the name declares 1 x 6
+    grid  : through ends (east-west): west 0.00/0, east 96.00/96
+    bundle: 7 resources = package + level + 5 own units (the 5 natives resolve from the game)
+
+so the mirror halves cost nothing: 85 placements are carried by 10 unit kinds.
+
+STILL OUTSTANDING, ALL IN THE SCENE:
+  * `Dist plane` is a MESH object that exports with NO mesh (0 polygons, or a modifier that produces
+    nothing).  It cannot become a unit or a placement; the export names it and skips it.
+  * seven `LIB_` masters are ORPHANED - nothing instances them, so the dev rule refuses to build them:
+    cavestruct_pillar_01, cavestruct_pillar_01_low, Elevator Chains, Elevator Scaffold Entrance,
+    Elevator Scaffold Entrance Top, Elevator Shaft, Floor Full.  If those props belong in the piece, they
+    need instances placed in the scene; if they are a palette, ignore the warnings.
+  * the units DIRECTORY keeps every unit ever built (44), which is why the log line says 44 while the
+    bundle ships 5.  Harmless, but do not read that number as "44 units in the level".
+
+9H.68 THE MIRROR PLANE IS A ROTATION AND A LOCATION - THE MIRROR OBJECT'S SCALE IS NOT PART OF IT
+
+First mirror pass conjugated by the mirror object's WHOLE matrix:
+
+    W = mo.matrix_world @ R @ mo.matrix_world.inverted()
+
+The modifier uses the mirror object only to PLACE THE PLANES, so its scale has no business in the
+reflection - and conjugating by a scaled matrix scales the result.  Measured on `Cube`, mirroring about
+LEVEL_MIDPOINT (which is scaled): the mirrored half came out 7.5 units wide where the model is 0.35.  In
+game that is "the mirror isn't working": the copy is in roughly the right place, the wrong size, and the
+model reads as a single half rather than a whole.
+
+THE RULES, and they differ by case:
+
+  mirror_object set   the planes are that object's, so build a frame from its ROTATION and LOCATION only
+                      (drop the scale), conjugate R by it, and post-multiply onto the object:
+                          frame = T(mo.location) @ mo.rotation
+                          dup   = frame @ R @ frame.inverted() @ obj.matrix_world
+
+  no mirror object    the planes are the object's OWN, so the mirror is LOCAL and needs no conjugation
+                      at all - just post-multiply:  dup = obj.matrix_world @ R
+                      (for a one-axis local mirror that is a reflection, i.e. a NEGATIVE scale, which
+                      glTF cannot carry on a node - those would have to be baked or tagged.)
+
+VERIFIED AGAINST THE MODIFIER ITSELF, not by eye: for all 13 mirrored objects the instance's world
+bounding box matches one of the copies the modifier produces in the evaluated mesh - 13/13.  And the
+LEVEL shows the same thing in its records: the 22 placements of one cube alternate between the base
+places at y~5.9 with rotation 0 deg and their mirrors at y~10.9 with a 180 deg rotation, reflected about
+LEVEL_MIDPOINT in BOTH axes (65.04 -> 32.26 about x = 48.65, 5.99 -> 10.86 about y = 8.4, the scaled
+midpoint).  A two-axis mirror is a 180 deg rotation, which is why the record needs no negative scale.
+
+Rebuilt and deployed: 85 placements, 10 unit kinds, 1.00 x 6.00 cells, through ends 0.00/96.00.
+
+9H.69 DIFFING THE .BLEND AGAINST THE BUILT QUILT: ALL PLACEMENT DATA, MEASURED
+
+`scripts/diff_locations.py <mod json>` is the tool: it reads the export's GLB, derives each node's unit
+with the builder's own `dev_kind_map`/`dev_unit_slug`, converts node translations with the builder's own
+`to_engine_position`, matches them to the level's records by `murmur64(unit)`, and compares PER PLACEMENT
+through the record's own rotation and scale (that is how the collider offset is applied).  It needs three
+things the build now records so nothing has to be guessed:
+
+    build/grid.json         the snap and scale the driver applied (build_level_mod.py)
+    build/unit_map.json     node base -> unit path, exactly the mapping `--own-unit` used
+    build/unit_offsets.json the collider vector build_own_units.py moved each unit's mesh by
+
+MEASURED, on the current quilt_test build:
+
+    unit                          scene  level   worst error after the offset is accounted for
+    cube / cube_013                   2      2   0.30 units
+    planks_node101 / planks_inst      1      1   2.46 units
+    caves_bone_01                    14     13   one placement missing (the CULL)
+    caves_bone_02                    22     21   one placement missing (the CULL)
+    caves_water_4c_4c_01             15     14   one placement missing (the CULL)
+    caves_bone_ribcage_01             8      7   one placement missing (the CULL)
+    caves_dragon_skull_01_jaw         3      2   one placement missing (the CULL)
+    standing_plank                   23     22   one placement missing (the CULL)
+
+    units placed in full: worst error 2.46 units, median 2.46
+
+So the TRANSLATIONS are right: every unit that keeps all its placements agrees with the scene to within
+2.5 units, and the six that do not are exactly the ones with a placement outside the 96x16 piece box
+(the dragon jaw sits at y -20.6, the box stops at -16).  Two things that looked like errors and are not:
+
+  * the collider offset.  `planks` carries (3.03, 25.31) - 1.6 cells - and the record is that far from
+    the node ON PURPOSE: the unit's mesh is moved by +offset inside the unit (measured: the .unit file's
+    vertex centre is +25.6 from the GLB mesh centre) and the level subtracts the same vector through the
+    record's rotation and scale.  A diff that ignores this reports 43 units of drift that is not there.
+  * the cull.  Six single-placement losses are the piece box doing its job, not misplacement.
+
+WHAT THIS LEAVES.  If the piece reads as "most things out of place" while the placements measure correct,
+look at the SHAPE of the transform rather than the positions: the hall is 53 units of content stretched
+across a 96-unit piece, i.e. a NON-UNIFORM record scale of (1.7275, 1.0228).  That is nearly 70% more
+stretch along the hall than across it - every prop in the piece is sheared by it, and the collider offsets
+(every one of which is inside a unit, so it scales too) make it worse, not better.  The honest fix is the
+same one 9H.63 asked for: extend the floor to 96 units so the piece needs no stretch at all, then set
+`auto_scale` to `cull` (or `cull_fit`, whose factor would be 1.02).
+
+9H.70 THE LEVEL ORIGIN IS THE SCENE'S MARKER ROOT, NOT THE CONTENT'S BOUNDING BOX
+
+The scene carries an empty, LEVEL_ROOT, at engine (0, 0) - the point the piece is authored about.  The
+builder ignored it twice:
+
+  * it SNAPPED the content so its own bounding-box corner sat on the origin, which on quilt_test moved
+    the hall by (-0.00, +85.36) - most of a cell - for no reason at all;
+  * it scaled per axis to fill the cells, which shears every prop by the ratio of the two factors
+    (1.7275 / 1.0228 = 1.7x).
+
+BOTH NOW GO THROUGH THE MARKER:
+
+    grid : level origin = LEVEL_ROOT at engine (0.000, -0.000, 2.031)
+    grid : anchored on the scene's own level origin (marker root) - content shifted by (-0.00, +0.00)
+    grid : auto-scaled root by x 1.0228, y 1.0228 (per-placement scale included)
+    grid : content  56.84 x  16.00 x  5.60 units = 1.00 wide x 3.55 long cells
+
+  * `build.quilt.origin_node` (default LEVEL_ROOT) names the marker; its engine position is the anchor
+    for the CULL box (`--quilt-origin`) and the PIVOT for the scale.
+  * `auto_scale: "root"` / `"cull_root"` applies ONE UNIFORM factor about that pivot - the largest that
+    keeps the content inside the declared cells as measured from the origin.  Nothing shears.
+    `root_fill` still exists for per-axis filling, but it is the shearing one.
+
+WHAT THAT LEAVES IS THE SCENE, MEASURED: the hall reaches 56.84 of the 96 units its six cells span, so
+with a uniform (undistorted) scale it stops 2.45 cells short and the generator will not use it.  The
+content has to be 96 units long - twelve 8-unit tiles, not seven - for a 1x6 piece; no transform can
+make 57 units of hall into 6 cells without stretching it.
+
+9H.71 THE PIECE'S TRUE SIZE IS 1 x 3.50 CELLS - 56.00 x 16.12 UNITS
+
+`scripts/measure_piece.py <mod json>` measures the GEOMETRY, not the pivots: every mesh object with its
+modifiers applied (so a MIRROR's second half counts), `LIB_` masters and anything named 'throwaway'
+excluded, world-space vertex bounds against the 16-unit cell.  The build's own "content" line measures
+where each placement's PIVOT sits, which is close but not the same number - on quilt_test the pivots say
+55.57 and the geometry says 56.00, and the geometry is what the engine draws.
+
+    objects measured: 29   (LIB_ and throwaway excluded)
+    bounds   x   0.00 ..  56.00   y  -0.06 ..  16.06   z   0.58 ..  11.68
+    extent   length 56.00   width 16.12   height 11.10
+    CELLS    length 3.50 (declared 6)   width 1.01 (declared 1)
+    verdict  SHORT by 2.50 cells (40.0 units) - it cannot reach its far through cell
+
+WHAT SETS IT:
+  * LENGTH is the FLOORS: 14 tiles spanning x 0.00..56.00 - seven 8-unit tiles, i.e. exactly 3.50 cells.
+    The walls (2 Cube objects) only reach 3.12 cells, so the floor is what runs past them.
+  * WIDTH is one floor tile, 8.00 units of tile in a 16.12 span: 1.01 cells, i.e. one cell plus the
+    stick-out of the dragon jaw and the widest plank.
+  * HEIGHT 11.10 units is one flung plank (Standing_Plank.011, 9.57 tall); the walls are 3.69.
+
+So the piece is a 1 x 3.5 hall, not 1x6 and not quite 1x4.  Cell arithmetic from here: 8 units per tile,
+2 tiles per cell -> 4 cells = 8 tiles = 64 units (one more than now), 6 cells = 12 tiles = 96 units.
+
+9H.72 A MIRROR IN n AXES MAKES 2^n - 1 COPIES, AND TWO OF THE FOUR QUADRANTS ARE REFLECTIONS
+
+The author's walls are quarter models with `use_axis = (X, Y)`.  The modifier mirrors X, then mirrors
+THAT in Y, so the output is four quadrants: base, X, Y and X-then-Y.  realize_mirrors() made only the
+last one, so the level shipped TWO quadrants of four - visible in game as half a wall.
+
+Now one copy per non-empty axis combination: 13 objects -> 39 copies, 85 placements -> 111.
+
+THE SIGN PROBLEM, and why it is in extras.  X-then-Y has determinant +1 (a 180 degree rotation) and
+survives glTF untouched.  X alone and Y alone are REFLECTIONS (determinant -1); no rotation can express
+one, and glTF DROPS a negative node scale.  So the exporter writes those copies with the magnitudes and
+puts the signed scale in extras (`gauntlet_scale`), and level_from_glb's new `placed_scale()` uses it for
+the record's scale when present.  Measured in the shipped level: 87 records with (1,1,1) and 26 with
+(-1,-1,-1) - Blender's decompose returns all three axes negative rather than one, which is the same
+reflection, and the matrix is right either way.
+
+WHAT TO WATCH IN GAME: a negative scale flips the winding, so those two quadrants may render inside-out
+(backface-culled or dark).  If they do, the fix is not more maths - bake those two quadrants as their own
+units and keep only the X+Y quadrant as an instance.
+
+ALSO: THE PIECE IS NOW ANCHORED ON THE MARKER IN HEIGHT TOO.  The snap moves x, y AND z so LEVEL_ROOT
+sits on the record origin (shift -2.03 on this scene); before, the piece kept its absolute Blender height
+and sat above or below its neighbours' floor.
+
+    quilt : N wall x4, E through, S wall x4, W through           (1 x 4)
+    level : 113 records = 111 placements + 2 of ours
+    grid  : content 64.00 x 16.00 x 5.60 = 1.00 wide x 4.00 long cells; ends west 0.00/0, east 64.00/64
+
+9H.73 THE WATER WAS THE GAME'S 4x4 WATER BLOCK, AND THE PLANK STACK WAS A SCATTER HOST
+
+Two things were "out of place" for reasons that had nothing to do with transforms.
+
+THE WATER.  The author's water nodes were mapped to `blocks/d01_caves/water/caves_water_4c_4c_01` - the
+GAME's 4-cell x 4-cell water BLOCK, 64 x 64 units - because their own_units entry had no template, which
+means "reference the native resource".  Fifteen of those at 64 units each is the dark slab under the hall.
+It is now its own unit (`units/custom/duckomp_room/caves_water`, the author's 4-vertex plane, 14 placed).
+
+THE PLANK STACK.  `Planks` is a CURVE with geometry nodes that scatters the individual `Standing_Plank`
+objects.  Both it and its realised copy were being placed as units, so the whole unsorted stack rendered
+in the middle of the hall - the magenta band.  A geometry-nodes HOST IS A TEMPLATE: the level wants the
+instances it spreads, not the host.  Two markers now make that explicit:
+
+  * `realize_instances` sets `gauntlet_instanced` on the host AFTER the copies exist (custom properties
+    are copied with the object, so marking first gave every instance the marker too and the build skipped
+    35 placements - every scattered bone);
+  * a copy realised FROM A CURVE is scaffolding as well and gets the same marker;
+  * the builder skips a node carrying it, and also any node another node is an instance OF
+    (`gauntlet_instance_of`), so a host needs no marker of its own.
+
+MIRROR COPIES ARE NOT INSTANCES-OF for this purpose: they are PLACED.  They carry `gauntlet_mirror_of`
+now, and `tag_units` treats it like `gauntlet_instance_of` when deciding what is a master.  Without that
+split the mirror sources (the planks themselves) were skipped and their quadrants vanished.
+
+RESULT: 8 unit kinds, 110 placements - 44 standing planks (11 objects x 4 quadrants), 21 + 13 bones,
+7 ribcages, 14 water, 4 + 4 cubes, 2 jaws - content 64.00 x 16.00 units = 1.00 x 4.00 cells, through ends
+0.00/64 and 64.00/64.
+
+9H.74 A HAND EXPORT IS ANONYMOUS: THE BUILD NOW RE-EXPORTS IT
+
+A GLB written by Blender's exporter directly carries NONE of what the builder keys on:
+
+    nodes 78   gauntlet_unit tags 0   mirror copies 0   instance-source markers 0
+
+The consequences are silent and look like geometry bugs.  The mirror modifier is APPLIED, so every
+quadrant arrives baked into the base object - fine to look at, but the planks then cost four meshes
+instead of one, and nothing says which node was the scatter template.  So the plank stack (the `Planks`
+curve's own geometry) was placed as content again, exactly as before the host markers existed.
+
+The builder now checks the GLB for `gauntlet_unit` tags and, finding none, re-exports through
+blender_export_glb.py itself before building:
+
+    export  : the GLB carries no gauntlet tags - it was exported by hand, not by
+              blender_export_glb.py, so the mirror copies, the unit keys and the
+              scatter-host markers are all missing.  Re-exporting through the pipeline.
+
+RESULT after that: 7 unit kinds, 111 placements, no stack - 44 standing planks (11 objects x 4 quadrants),
+21 + 13 bones, 14 water, 8 wood supports, 7 ribcages, 2 jaws; content 64.00 x 16.00 units = 1.00 x 4.00
+cells, through ends 0.00/64 and 64.00/64.
+
+9H.75 TWO SCALE/RULES BUGS BEHIND "THE PLANK SCALING IS OFF AND THE PLANKS ISN'T PLACING THEM"
+
+1. THE MIRROR QUADRANTS WERE DOUBLE-SWAPPED.  A mirror copy's signed scale is written by the exporter
+   from Matrix.decompose() in the AUTHOR's frame; the engine record's scale lives in that SAME frame.
+   Measured on a plank: object scale (1.052, 0.956, 0.921) -> glTF node scale (1.052, 0.921, 0.956) ->
+   record scale (1.052, 0.956, 0.921).  `placed_scale()` was feeding the extras through
+   to_engine_scale() as if they were glTF order, swapping y and z a second time, so every mirrored
+   quadrant was squashed differently from its base.  Now the extras are used VERBATIM, and the record
+   scales come in matching pairs: (1.212, 0.978, 0.921) with (-1.212, -0.978, -0.921), and so on.
+
+2. WHICH END OF AN INSTANCE PAIR IS THE CONTENT.  `Planks` is a CURVE carrying "Mult Curve Instancing"
+   plus a MIRROR - it IS the content, and the realised copy of it is a DUPLICATE of the same evaluated
+   geometry.  The rule that skipped every instance source therefore removed both and the planks vanished.
+   The direction depends on the source's name:
+
+       LIB_ source     a LIBRARY TEMPLATE (a bone master parked in the palette): skip the SOURCE,
+                       keep the copies - they are the bones scattered into the hall;
+       anything else   the source IS the content: keep the SOURCE, skip the copies of it.
+
+   Result: 112 placements - 44 standing planks (11 objects x 4 quadrants, matching scales now), 21 + 13
+   bones, 14 water, 8 wood supports, 7 ribcages, 2 jaws, 1 Planks curve, and our 2; content 64.00 x
+   16.00 units = 1.00 x 4.00 cells, through ends 0.00/64 and 64.00/64.
+
+9H.76 MIRROR PASSES MUST ACCEPT CURVES AND MUST KEEP THE OTHER MODIFIERS
+
+Three reports - "the Planks aren't mirrored fully", "Standing_Plank.010 is missing from all of its
+positions", "Wood Support.002 isn't making it to the middle" - came from two defects in realize_mirrors()
+plus one in the staleness check.
+
+1. ONLY MESHES WERE CONSIDERED.  The loop skipped anything whose type was not MESH, and `Planks` is a
+   CURVE (with "Mult Curve Instancing" + MIRROR), so it never got a mirrored copy at all: the instanced
+   planks were only ever placed on one side.  Curves, surfaces, fonts and metaballs are accepted now.
+
+2. THE COPY LOST THE MODIFIER STACK.  `dup.modifiers.clear()` removed the geometry-nodes modifier along
+   with the mirror, so a mirrored copy of a scatter host had no instancing left - which looks exactly
+   like "not mirrored fully".  Now only the MIRROR modifiers are removed from the copy; everything else
+   stays, because the mirror itself is carried by the placement's transform.  Order is therefore safe:
+   NODES -> MIRROR becomes NODES (in the copy) + a mirrored placement.
+
+3. THE STALENESS TEST LOOKED AT TAGS ONLY.  A .blend saved after an export run carries `gauntlet_unit`
+   on every object, so a HAND export of it looks tagged, the build reused it, and it contained NO mirror
+   copies - which is why `.010` and `Wood Support.002` were missing from every position they should have
+   occupied.  The check now requires tags AND mirror copies, so a hand export is always re-exported.
+
+RESULT: 15 objects -> 41 mirror copies (the curve contributes one, X only), 111 placements:
+
+    Planks (mesh 40) + Planks_mirror_x (mesh 40)      <- the curve, twice, both fully instanced
+    Planks_inst and Planks_inst_mirror_x              <- the duplicate, skipped
+    44 standing_plank (11 objects x 4), 8 wood_support (2 x 4),
+    21 + 13 bones, 14 water, 7 ribcages, 2 jaws
+
+9H.77 THE MISSING-MATERIAL MAGENTA WAS BURYING THE GEOMETRY, AND NOTHING WAS ACTUALLY MISSING
+
+Two reports - "the middle is missing its pieces" and "Standing_Plank.010 is still missing" - were checked by
+geometry, not by eye.  For all 14 objects carrying a MIRROR modifier the four quadrant positions were
+computed from the .blend (base, X, Y, X+Y, about LEVEL_MIDPOINT) and matched against the level's records
+through the build's own snap and scale:
+
+    objects with a missing quadrant: 0        (all 14 objects, 4/4 each, matched to better than 0.6 units)
+
+So every quadrant of every mirrored object is in the level, `Standing_Plank.010` and `Wood Support.002`
+included.  What made them look absent was the MATERIAL: a unit the shipped corpus has never placed gets
+no override (0) in the level, so the engine falls back to the UNIT's own material - and a unit built from
+a glTF mesh references the AUTHOR's material names, which the game does not have.  It draws in the
+renderer's missing-material magenta.  The native bones looked right because they ARE the game's units.
+Worse, `Planks` is one unit of 5,182 verts (the curve's whole instanced output), so that magenta slab
+covered the middle of the piece and hid what was behind it.
+
+FIX: `build.default_material` in the mod json (forwarded as `--default-material UNIT`).  Every kind the
+shipped corpus has never placed borrows that shipped unit's material instead of writing 0:
+
+    material: kinds with no shipped entry borrow props/d01_caves/caves_bone_01 (0x71a5f63129626987)
+
+with 111 placements and the level unchanged in every other respect.  The real fix later is to ship the
+author's own materials as clones of native ones; this makes the geometry judgeable now.
+
+9H.78 THE SCALE PIVOTS ON THE ROOT, NOT THE MIDPOINT - AND THE ONLY ODD RECORDS ARE THE REFLECTIONS
+
+The question was whether the auto-scale was pivoting on LEVEL_MIDPOINT.  Measured: it is not.
+
+  * the log states the pivot: `anchored on the scene's own level origin (marker root) - content shifted
+    by (+0.00, +00.00, -2.03)`, and the scale is then applied about the record origin, i.e. about
+    LEVEL_ROOT.  The MIDPOINT is the mirror plane, and mirroring happens in BLENDER, before the level
+    is written, so the two never interact;
+  * the placements' extent was compared against Blender's EVALUATED geometry (the modifier output, not
+    the transforms that generated it - the earlier check was circular).  All 14 mirrored objects match:
+    Standing_Plank.010 x 12.69..52.17 in Blender vs 13.15..51.72 in the level, Wood Support.002
+    22.92..41.95 vs 22.92..41.95, and so on, to within a few tenths of a unit.
+
+So nothing is being shrunk or shifted.  What IS special about the pieces that go missing is the SIGN: an
+X-only or Y-only mirror is a REFLECTION (determinant -1) and no rotation can express it, so those
+placements carry a NEGATIVE record scale - 27 of 113.  The X+Y quadrant is a 180 degree rotation and is
+the only mirror that needs no sign.
+
+TEST BUILD (env MIRROR_POSITIVE=1): the same level with every negative scale forced positive - 0 negative
+records.  If the missing planks and the Wood Support quadrant APPEAR in that build (mirrored the wrong
+way round, but present), the engine is ignoring a negative record scale and the fix is to bake the
+reflected geometry into its own mesh.  A first attempt at that bake segfaulted inside Blender
+(`meshes.new_from_object` during the export), so it needs a separate pass, not an inline one.
+
+9H.79 THE CURVE'S PLANKS WERE BAKED BY A `Realize Instances` NODE - REWIRED AROUND, THEY BECOME PLACEMENTS
+
+The author's `Planks` is a CURVE whose "Mult Curve Instancing" group instanced the `LIB_Plank*` models.
+It ends with a GeometryNodeRealizeInstances node, so the evaluated geometry held a single 3,504-vertex
+MESH with no identity: `evaluated_geometry().instance_references()` returned an EMPTY list and
+`instances_pointcloud()` None.  Nothing in the file could say which plank was which model, and the level
+got one 5,182-vertex blob instead of placements - which is why a few planks in the middle could go
+missing with nothing to point at.
+
+THE FIX is in the export, not the scene: `unrealize_geometry_instances()` rewires around every Realize
+Instances node in every node group the scene uses (geometry input straight to the node's consumers), so
+the instances survive to `realize_instances()`, which turns each into a real object sharing the LIB model's
+data.  Measured on quilt_test:
+
+    instance_references in the evaluated geometry: 0        -> 30 instances of LIB_Plank* after rewiring
+    [export] unrealize: 1 Realize Instances node(s) rewired around
+    [export] instances: 65 evaluated instance(s) realised as objects    (was 35: 34 bones + 1)
+
+RESULT: 141 placements (was 111), 19 unit kinds:
+
+    44 standing_plank         (11 objects x 4 mirror quadrants)
+    30 planks from the curve  (plank x3, plank_001..005 x3 each, plank_006..011 x2 each)
+    21 + 13 bones, 14 water, 8 wood_support, 7 ribcages, 2 jaws, 2 spawn/skydome
+
+so every instanced plank is now its own placement of its own LIB model, and each one can be checked
+individually against the scene - no more blob.  `--no-unrealize` leaves the tree alone.
+
+9H.80 A MIRROR ON A SCATTER HOST MIRRORS EACH INSTANCE, NOT THE HOST
+
+Removing the Realize Instances node (9H.79) gave the planks their identity back but killed the mirrored
+half: a MIRROR modifier only mirrors MESH geometry, and after unrealize the host's output is instances, so
+the modifier had nothing to act on - and expanding the host's mirror as a copy of the host would duplicate
+the SAME instances rather than mirror them.
+
+The mirror therefore belongs on each INSTANCE's matrix.  The host is not on the depsgraph instance record's
+object, but it IS on `.parent`:
+
+    for inst in dg.object_instances:
+        src  = inst.instance_object        # the LIB model being scattered
+        host = inst.parent                 # the object carrying NODES + MIRROR
+
+so every realised instance also gets one copy per mirror axis combination of its HOST, with the mirrored
+matrix, sharing the same mesh data (one unit, several placements).  `realize_mirrors()` skips hosts
+entirely, or it would expand the whole side a second time.
+
+MEASURED, quilt_test:
+
+    unrealize: 1 Realize Instances node rewired around
+    instances: 65 evaluated instance(s) realised as objects
+    instance mirrors: 31 extra placement(s)          (30 planks + the curve's own copy)
+    level: 171 records = 169 placements + 2 of ours, 19 unit kinds
+    curve-plank placements: 60                       (30 instances x base+mirror)
+
+Two traps on the way: mathutils is not in scope at module level there (the export died with a silent
+NameError and the build reused the old GLB), and `mobj.data = obj.data` is illegal for evaluated data -
+`copy()` already shares it.
+
+================================================================================
+9H.81 THE KNOWN-GOOD QUILT RECIPE - 2026-11-01, "PERFECT THIS TIME"
+================================================================================
+
+This is the state the author signed off.  Everything below is measured from that build, not
+remembered, and the traps at the end are the ones that were paid for this session.
+
+--------------------------------------------------------------------------------
+INPUTS
+--------------------------------------------------------------------------------
+  /home/savageduck26/Documents/Coding/GauntletModLoader/model_tests/LevelFiles/quilt_test.blend
+      461,386 bytes, 2026-11-01 01:41
+  .../Levels/quilt_test.glb      577,256 bytes, 01:42  <- written by OUR export, not by hand
+  scripts/arena_mod/quilt_test_mod.json
+
+--------------------------------------------------------------------------------
+CONFIG (build.* in the mod json)
+--------------------------------------------------------------------------------
+  level path  modules/d01_caves/quilts/base/caves_quilt_straight__xxxx_e_xxxx_e__01_quilt_test
+              N wall x4 / E through / S wall x4 / W through  = 1 cell north-south, 4 east-west
+  quilt       cells_ns 1, cells_ew 4, cell_units 16,
+              auto_scale "cull_root_fill", origin_node "LEVEL_ROOT"
+  spawn_node  LEVEL_MIDPOINT
+  default_material props/d01_caves/caves_bone_01
+  mesh_frame  y-up
+
+--------------------------------------------------------------------------------
+THE PIPELINE, stage by stage, and what each one HAS to do
+--------------------------------------------------------------------------------
+1. EXPORT (blender --background <blend> --python blender_export_glb.py -- <glb>)
+   The only stage that sees the scene.  In order:
+
+   a. unrealize_geometry_instances()  - rewires around every GeometryNodeRealizeInstances node
+      in every node group the scene uses.  Without it `Mult Curve Instancing` bakes the planks
+      into one 3,504-vertex mesh with no identity (instance_references() came back EMPTY), and the
+      level gets one blob instead of placements.  Log: `unrealize: 1 Realize Instances node(s)`.
+
+   b. realize_instances()  - dg.object_instances -> real objects sharing the source's data.
+      For every instance it ALSO writes one copy per mirror axis combination OF THE HOST
+      (`inst.parent`), because a MIRROR modifier cannot mirror instances and copying the host
+      would duplicate the same side.  Log: `instances: 65`, `instance mirrors: 31`.
+      The hosts are marked `gauntlet_instanced` AFTER the copies exist - marking first gave every
+      copy the marker too (custom properties are copied) and the build skipped 35 placements.
+
+   c. realize_mirrors()  - for objects that are PLACED and carry MIRROR modifiers: one copy per
+      axis combination, sharing the model's data, the mirror carried as the placement transform,
+      and for a reflection (determinant -1) the SIGN in extras `gauntlet_scale`.
+      Skips hosts (`gauntlet_instanced`) - their mirror was done per instance above.
+      Accepts CURVES, not just meshes (`Planks` is a CURVE).
+      Log: `mirrors: 40 copy(s) from 14 object(s)` (x x14, x+y x13, y x13).
+
+   d. tag_units()  - `gauntlet_unit` on every object sharing a LIB_ master's data; `gauntlet_master`
+      on the masters; `gauntlet_instance_of` on copies (NOT on mirror copies - those are placed
+      and carry `gauntlet_mirror_of` instead).  export_extras puts all of it on the glTF node.
+
+   A HAND EXPORT LOSES ALL OF IT.  build_level_mod.py re-exports when the GLB has no
+   `gauntlet_unit` tags OR no `gauntlet_mirror` copies - both tests, because a .blend saved after
+   an export run carries the tags while its mirror modifiers are still unapplied.
+
+2. UNITS (build_own_units.py, per kind)  - one unit per LIB_ model / unique node, built from the
+   GLB mesh, wearing the physics template chosen by role, with the mesh moved onto the template's
+   collider and that vector recorded in build/unit_offsets.json (FINDINGS 9H.41).
+
+3. LEVEL (level_from_glb.py --scratch)
+   - placements from the dev unit map (build/unit_map.json names it exactly);
+   - `--quilt-cull 1x4,16 --quilt-origin <LEVEL_ROOT engine pos>`: keep only what is inside the
+     piece box, anchored on the LEVEL ORIGIN, dropping the prop palette and counting what went;
+   - rotation goes through the branch rule and is AUDITED against the authored orientation;
+   - position is moved back by the unit's collider vector, rotated and scaled by the record's own
+     transform;
+   - `--default-material props/d01_caves/caves_bone_01`: kinds no shipped level places borrow that
+     material instead of writing 0 (0 = "no override" = the renderer's magenta, which buried whole
+     areas of the piece and made pieces look missing).
+
+4. DRIVER POST-PASS (build_level_mod.py: snap_level_to_grid)
+   - ANCHOR ON THE MARKER, not on the content: translate x, y AND z so LEVEL_ROOT sits on the record
+     origin (here -2.03 in z).  Snapping the content's own bounding box onto the origin is what
+     threw the hall 85 units sideways earlier.
+   - SCALE FROM THE MARKER with `root_fill`: per axis, factor = target / reach, where reach is the
+     DISTANCE FROM LEVEL_ROOT (not the extent - fitting the extent both rescaled and SHIFTED the
+     piece).  Here x 1.1517, y 1.0228: the author's edit brought the content inside a cell, so only
+     the along-hall stretch is left.
+   - writes build/grid.json so diff_locations.py can compare exactly instead of fitting.
+   - GUARD: refuses to write a level whose per-unit pointer table is not all zero (that table sits
+     24 bytes past the record table; corrupting it is the memcpy crash, 9H.65).
+
+5. BUNDLE (mod_bundle_builder.py --flat) then check_deployed_bundle.py verifies it.
+
+--------------------------------------------------------------------------------
+WHAT THAT BUILD PRODUCED
+--------------------------------------------------------------------------------
+  unrealize 1 | instances 65 | instance mirrors 31 | mirrors 40 from 14 objects
+  level    171 records = 169 placements + 2 of ours (marker + skydome), 14,996 bytes
+  kinds    19 distinct unit kinds, 3 from the shipped corpus
+           44 standing_plank (11 objects x 4 quadrants)
+           30 curve planks (plank x3, plank_001..005 x3, plank_006..011 x2) x base+mirror
+           21 + 13 bones, 14 water, 8 wood_support, 7 ribcages, 2 jaws
+  grid     anchored on LEVEL_ROOT (+0.00, +0.00, -2.03)
+           auto-scaled root_fill x 1.1517, y 1.0228
+           content 64.00 x 16.00 x 5.85 = 1.00 wide x 4.00 long cells
+           through ends west 0.00/0, east 64.00/64
+  bundle   17 resources, level 14,996 bytes, "OK - the deployed bundle agrees with its manifest,
+           and every unit agrees with the native template whose trailer it wears"
+
+--------------------------------------------------------------------------------
+HOW IT LOADS (caves floor 08)
+--------------------------------------------------------------------------------
+  mods/functions/QuiltExtras/script_main.lua
+      ["lua/dungeon/layouts/caves_floor_08"] = "caves_floor_08.lua"
+  mods/functions/QuiltExtras/layouts/caves_floor_08.lua
+      straight_horiz_long = { caves_quilt_straight__xxxx_e_xxxx_e__01_quilt_test = { supply = 8 }, ... }
+      max_rooms = 2, exit chain removed
+  mods/functions/CustomRun/layouts/lookup.lua  - the table builds in the loader's Lua too:
+      `local sprintf = string.format` (it died at line 974 with a nil global and silently disabled
+      every floor id alias, which is why a debug floor never appeared in any menu).
+
+--------------------------------------------------------------------------------
+ONE COMMAND
+--------------------------------------------------------------------------------
+python3 scripts/build_level_mod.py scripts/arena_mod/quilt_test_mod.json --export
+
+--------------------------------------------------------------------------------
+DO NOT REPEAT THESE (each one cost a build)
+--------------------------------------------------------------------------------
+  * snapping the content's bounding box to the origin instead of the marker - shifts the level;
+  * scaling by the content EXTENT instead of the reach from the marker - rescales AND shifts;
+  * exporting a mirrored half as a NEGATIVE record scale and then forcing it positive as a test:
+    the engine DOES apply negative scales (forcing them changed the render), so that is not the bug;
+  * `dup.modifiers.clear()` on a mirror copy - it takes the geometry-nodes modifier with it and the
+    curve's instancing disappears;
+  * marking instance hosts before the copies are made - the copies inherit the marker and vanish;
+  * restricting realize_mirrors to MESH - a CURVE host never gets its mirrored side;
+  * building from a hand export - no tags, no mirror copies, no host markers;
+  * a bare `gunzip`/copy of a level into a bundle - the resource body must be rebuilt, and the
+    pointer table at table_end+24 must stay all zero or the load crashes in memcpy.

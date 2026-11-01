@@ -70,7 +70,7 @@ from glb_to_template_unit import (read_u32, splice_into_template,   # noqa: E402
 # nor turned into a unit, and base_name, because these two tools disagreeing about what a node is
 # called is exactly how a unit gets built under one name and resolved under another (9H.40).  That
 # function also carries the author's LIB_ master convention now (9H.43).
-from level_from_glb import (IGNORE_NAME_SUBSTRINGS, base_name,       # noqa: E402
+from level_from_glb import (IGNORE_NAME_SUBSTRINGS, base_name, dev_kind_map,       # noqa: E402
                             ignored_node)
 
 # The rotation about X, in degrees, that maps the export's mesh up onto the engine's +Z - i.e.
@@ -410,10 +410,23 @@ def main():
         return 1
     glb, template = Path(argv[0]), Path(argv[1])
     mapping, out_dir, frame, duplicate_meshes = {}, None, 'auto', True
+    dev = False                            # --dev-units: group by the dev key (9H.52)
     templates, physics_by_base, templates_by_base = {}, {}, {}
     collider_edits = {}                    # BASE -> {'scale': k, 'type': n}, --collider-edit (9H.46)
     offsets_out, collider_shift_on = None, True
+    def key_of(name: str) -> str:
+        """This CLI's key for a kind: VERBATIM under --dev-units, else base_name.
+
+        A dev key is per NODE ('Floor (node 812)'), so it must not go through
+        base_name - that strips a numeric tail and would fold nodes together, which
+        is the whole thing dev mode is there to stop (FINDINGS 9H.52).
+        """
+        return name if dev else base_name(name)
+
     for a in argv[2:]:
+        if a == '--dev-units':
+            dev = True
+            continue
         if a == '--out':
             continue
         if a.startswith('--out='):
@@ -438,7 +451,7 @@ def main():
             if '=' not in spec:
                 raise SystemExit('--template wants BASE=SPEC, got %r' % spec)
             name, spec_path = spec.split('=', 1)
-            templates_by_base[base_name(name)] = spec_path
+            templates_by_base[key_of(name)] = spec_path
         elif a.startswith('--collider-edit='):
             # EDIT A TEMPLATE'S PHYSICS BLOB IN PLACE (FINDINGS 9H.46): BASE=scale:0.5,type:4.
             # `scale` multiplies the blob's distance words, `type` replaces its shape word - both
@@ -461,7 +474,7 @@ def main():
                     ops[fname2] = int(value)
                 else:
                     ops[fname2] = value        # mask: hi | lo | all - WHICH words scale (9H.48)
-            collider_edits[base_name(name)] = ops
+            collider_edits[key_of(name)] = ops
         elif a.startswith('--physics-template='):
             # which native unit to splice into for a physics role: the template's trailer IS the
             # collider, so this is the only lever the builder has (see PHYSICS_ROLES)
@@ -480,10 +493,10 @@ def main():
             name, role = spec.split('=', 1)
             if role not in PHYSICS_ROLES:
                 raise SystemExit('--physics role must be one of %s' % ', '.join(PHYSICS_ROLES))
-            physics_by_base[base_name(name)] = role
+            physics_by_base[key_of(name)] = role
         elif '=' in a:
             name, path = a.split('=', 1)
-            mapping[base_name(name)] = path
+            mapping[key_of(name)] = path
         elif out_dir is None and '/' in a:
             out_dir = Path(a)
     if templates and set(templates) != set(PHYSICS_ROLES):
@@ -511,13 +524,15 @@ def main():
         deg = 90
     groups = {}
     ignored = []
-    for node in js['nodes']:
+    dev_keys = dev_kind_map(js) if dev else {}
+    for idx, node in enumerate(js['nodes']):
         if 'mesh' not in node:
             continue
         if ignored_node(node.get('name', '')):
             ignored.append(node.get('name', ''))
             continue
-        b = base_name(node.get('name', ''))
+        b = dev_keys.get(idx, base_name(node.get('name', ''))) if dev \
+            else base_name(node.get('name', ''))
         if b in mapping:
             groups.setdefault(b, []).append(node)
 

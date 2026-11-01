@@ -40,6 +40,8 @@ CONFIG - a "build" block in the mod json (paths may be absolute or relative to t
 from __future__ import annotations
 
 import argparse
+import pathlib
+import re
 import datetime
 import json
 import subprocess
@@ -49,6 +51,11 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 DEFAULT_GAME = Path.home() / '.local/share/Steam/steamapps/common/Gauntlet'
+
+sys.path.insert(0, str(HERE))
+from level_from_glb import (base_name, dev_key_base, dev_kind_map,   # noqa: E402
+                            dev_name_overlaps, dev_unit_tags, dev_unit_slug,
+                            lib_master_bases, read_glb, to_engine_position)
 
 
 def run(cmd: list, label: str) -> bool:
@@ -72,6 +79,200 @@ def stamp(p: Path) -> str:
     return datetime.datetime.fromtimestamp(p.stat().st_mtime).strftime('%Y-%m-%d %H:%M:%S')
 
 
+def level_origin(glb, origin_node, deg_pos):
+    """The level origin as the SCENE states it: the marker root's engine position.
+
+    The scene carries an empty - `LEVEL_ROOT` - that marks the level origin.  That is the point the
+    piece is authored about, the point the cull box belongs on, and the pivot the whole piece has to
+    scale about; the content's own bounding box is NOT it, and snapping the bounding box's corner onto
+    the origin (which is what this did) throws the level an arbitrary distance sideways - 85 units on
+    quilt_test, which is most of a cell.
+    """
+    if not origin_node:
+        return None
+    js = read_glb(glb)
+    for n in js.get('nodes', []):
+        if str(n.get('name', '')) == origin_node:
+            t = n.get('translation') or [0.0, 0.0, 0.0]
+            return to_engine_position(list(t), deg_pos)
+    print('grid    : WARNING - no node called %r in the export; the piece will be anchored on its '
+          'own content again' % origin_node)
+    return None
+
+
+def snap_level_to_grid(level_path, quilt, origin=None):
+    """Fit a level's placements to the CELLS its name declares, and put it on the grid (FINDINGS 9H.59).
+
+    Two steps, both on the DEPLOYED level bytes:
+
+      1. SNAP: translate every placement so the content's minimum corner is the piece origin (0, 0), which
+         is the cell corner the dungeon places a piece by;
+      2. AUTO-SCALE (`auto_scale`): scale positions and each placement's own scale so the footprint fills
+         the declared cells.  One cell is 16 x 16 units, the piece's LENGTH runs along x (its east-west
+         "through" sides) and its WIDTH along y.  `fill` scales each axis independently to exactly fill
+         the box (which distorts the props if the scene's own aspect is wrong - the factors are printed),
+         `fit` uses one uniform factor so it fits without distorting.
+
+    The SCALE lives in the record's transform lead, which the engine reads SHIFTED: unit i's scale is the
+    three floats at record i+1's +4, and the last unit's are in the reserved block 24 bytes past the table
+    (9H.36).  Positions are at record +0x30.
+    """
+    import struct
+    try:
+        blob = bytearray(level_path.read_bytes())
+    except OSError as exc:
+        print('grid    : could not read %s (%s)' % (level_path, exc))
+        return
+    count = struct.unpack_from('<I', blob, 4)[0]
+    if not count:
+        return
+    table_end = 128 + count * 72
+
+    def scale_slot(i):
+        """Where unit i's three scale floats live.
+
+        The transform lead is 76 bytes (flag + scale + padding) in a 72-byte record, so the engine
+        reads it SHIFTED: unit i's lead is at record +0x48, i.e. the next record's +0..24
+        (`shift_leads_forward`).  One formula covers every record, because for the last one the
+        lead lands in the 24-byte tail reserved after the table: 128 + 72*i + 76 == table_end + 4.
+
+        NOT table_end + 28: that is 4 bytes into the per-unit POINTER TABLE at table_end + 24, and
+        overwriting its first entry makes the loader memcpy from a garbage address - the
+        0xC0000005 in FUN_005fea30 (FINDINGS 9H.23.2) that crashed the level load (9H.65).
+        """
+        return 128 + i * 72 + 76
+
+    lo = [1e18] * 3
+    hi = [-1e18] * 3
+    for i in range(count):
+        for k, off in enumerate((0x30, 0x34, 0x38)):
+            v, = struct.unpack_from('<f', blob, 128 + i * 72 + off)
+            lo[k] = min(lo[k], v)
+            hi[k] = max(hi[k], v)
+
+    # 1. SNAP TO THE LEVEL ORIGIN.  When the scene has a marker root, the content is already authored
+    # relative to it and the ONLY correct translation is the one that puts that marker on the record
+    # origin - usually none at all.  Only a scene with no marker falls back to its own bounding box.
+    if origin is not None:
+        dx, dy = -origin[0], -origin[1]
+        dz = -origin[2]
+    else:
+        dx, dy = -lo[0], -lo[1]
+        dz = 0.0
+    for i in range(count):
+        base = 128 + i * 72 + 0x30
+        px, py, pz = struct.unpack_from('<fff', blob, base)
+        struct.pack_into('<fff', blob, base, px + dx, py + dy, pz + dz)
+    if origin is not None:
+        print('grid    : anchored on the scene\'s own level origin (marker root) - content shifted '
+              'by (%+.2f, %+.2f, %+.2f) so the marker sits at the record origin, height included'
+              % (dx, dy, dz))
+    elif dx or dy:
+        print('grid    : snapped by (%+.2f, %+.2f) so the content starts on the piece origin' % (dx, dy))
+    lo = [lo[0] + dx, lo[1] + dy, lo[2]]
+    hi = [hi[0] + dx, hi[1] + dy, hi[2]]
+
+    # 2. AUTO-SCALE to the declared cells
+    cell = float(quilt.get('cell_units', 16))
+    wide = float(quilt.get('cells_ns', 1))
+    long_ = float(quilt.get('cells_ew', 1))
+    mode = str(quilt.get('auto_scale', 'fill'))
+    if mode.startswith('cull_'):        # culled already, in level_from_glb (9H.62); now fit the cells
+        mode = mode[len('cull_'):]
+    ext = [hi[k] - lo[k] for k in range(3)]
+    target_x, target_y = long_ * cell, wide * cell
+    # REACH FROM THE LEVEL ORIGIN, which is the pivot: how far the content goes from it, both ways.
+    reach_x = max(abs(lo[0]), abs(hi[0]), 1e-6)
+    reach_y = max(abs(lo[1]), abs(hi[1]), 1e-6)
+    if mode == 'root':
+        # ONE uniform factor about the level origin - the piece grows evenly and nothing shears.
+        # Measured FROM THE MARKER, not from the extent: the author authors the piece out from
+        # LEVEL_ROOT, so the distance that has to reach the cell edge is the distance from the root.
+        # Switching this to the extent rescaled AND shifted the whole piece - do not.
+        f = min(target_x / reach_x, target_y / reach_y)
+        fx = fy = f
+    elif mode == 'root_fill':
+        # per axis about the origin: fills the cells exactly, and shears by the ratio of the factors
+        fx = target_x / reach_x if reach_x > 1e-6 else 1.0
+        fy = target_y / reach_y if reach_y > 1e-6 else 1.0
+    elif mode == 'fit':
+        f = min(target_x / ext[0], target_y / ext[1]) if ext[0] > 1e-6 and ext[1] > 1e-6 else 1.0
+        fx = fy = f
+    elif mode in ('fill', 'auto'):
+        fx = target_x / ext[0] if ext[0] > 1e-6 else 1.0
+        fy = target_y / ext[1] if ext[1] > 1e-6 else 1.0
+    else:
+        fx = fy = 1.0
+    if mode != 'none' and (abs(fx - 1.0) > 1e-6 or abs(fy - 1.0) > 1e-6):
+        for i in range(count):
+            base = 128 + i * 72 + 0x30
+            px, py, pz = struct.unpack_from('<fff', blob, base)
+            struct.pack_into('<fff', blob, base, px * fx, py * fy, pz)
+            slot = scale_slot(i)
+            sx, sy, sz = struct.unpack_from('<fff', blob, slot)
+            if abs(sx) < 1e-9:
+                sx = sy = sz = 1.0
+            struct.pack_into('<fff', blob, slot, sx * fx, sy * fy, sz)
+        print('grid    : auto-scaled %s by x %.4f, y %.4f (per-placement scale included)'
+              % (mode, fx, fy))
+    # GUARD (FINDINGS 9H.65).  The per-unit POINTER TABLE starts 24 bytes past the record table and
+    # is read one entry per unit; an entry is used as a pointer and memcpy'd from.  Writing the last
+    # record's transform lead anywhere else silently overwrites the first entry and the level dies
+    # in memcpy (0xC0000005 in FUN_005fea30) with nothing in the log.  Prove it is still zero.
+    ptr = struct.unpack_from('<I', blob, 12)[0]
+    if set(blob[ptr:ptr + 4 * count]) != {0}:
+        raise SystemExit('grid    : REFUSING - the per-unit pointer table at %d is not zero after '
+                         'the transform rewrite; the level would crash on load (9H.23.2/9H.65).'
+                         % ptr)
+    level_path.write_bytes(bytes(blob))
+
+    # RECORD THE TRANSFORM, so a location diff is exact instead of fitted (diff_locations.py).
+    try:
+        import json as _json
+        _here = pathlib.Path(__file__).resolve().parent
+        _grid = _here / 'arena_mod' / 'build' / 'grid.json'
+        _grid.parent.mkdir(parents=True, exist_ok=True)
+        _grid.write_text(_json.dumps({'snap': [dx, dy], 'scale': [fx, fy], 'cells': mode},
+                                     indent=2) + '\n')
+    except Exception as exc:                 # never fail a build over a diagnostic
+        print('grid    : (could not record build/grid.json: %s)' % exc)
+
+    # 3. SAY WHAT IT IS NOW, against what the name declares
+    blob = bytearray(level_path.read_bytes())
+    lo = [1e18] * 3
+    hi = [-1e18] * 3
+    for i in range(count):
+        for k, off in enumerate((0x30, 0x34, 0x38)):
+            v, = struct.unpack_from('<f', blob, 128 + i * 72 + off)
+            lo[k] = min(lo[k], v)
+            hi[k] = max(hi[k], v)
+    w, l = (hi[1] - lo[1]) / cell, (hi[0] - lo[0]) / cell
+    print('grid    : content %6.2f x %6.2f x %5.2f units = %.2f wide x %.2f long cells; the name '
+          'declares %.0f x %.0f' % (hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2], w, l, wide, long_))
+    # THE THROUGH CELLS HAVE TO BE REACHED (FINDINGS 9H.63).  A straight quilt piece is placed by
+    # its cells and then CONNECTED: the dungeon walks into it at one end cell and out of the other,
+    # so a hall whose floor stops short of its far end has an opening with nothing behind it and
+    # the generator will not use it.  Say where the floor actually starts and ends, per through
+    # axis, instead of leaving it to be discovered in game.
+    west, east = lo[0], hi[0]
+    if mode == 'cull' or mode == 'cull_only':
+        pass
+    ends = []
+    for name, got, want in (('west', west, 0.0), ('east', east, long_ * cell)):
+        ends.append('%s %.2f/%.0f' % (name, got, want))
+    print('grid    : through ends (east-west): %s' % ', '.join(ends))
+    if east < long_ * cell - cell * 0.4 or west > cell * 0.4:
+        print('grid    : *** the hall does not REACH both through cells: it runs %.2f..%.2f of a '
+              '0..%.0f box.  A straight piece is entered at one end cell and left at the other, so '
+              'the generator will not use one that stops short - extend the floor (or move it) until '
+              'it spans the piece.' % (west, east, long_ * cell))
+
+    if w > wide + 0.01 or l > long_ + 0.01:
+        print('grid    : *** the content still EXCEEDS its declared cells - it will overlap its '
+              'neighbours.  Set auto_scale, or scale the scene to %.0f x %.0f units.'
+              % (wide * cell, long_ * cell))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -85,8 +286,19 @@ def main() -> int:
                          'json, so the .blend is opened by the version that wrote it')
     ap.add_argument('--no-deploy', action='store_true',
                     help='build and verify, but do not put the bundle in the game folder')
+    ap.add_argument('--dev-units', action='store_true',
+                    help='DEV ONLY (FINDINGS 9H.52).  The author\'s dev rule: only LIB_ entries become units, and an object is an INSTANCE of one only when a LIB_ master exists for its base name.  Everything else becomes its own unique unit, keyed by its node index, so objects that share a name by accident never render as one another.  Roles, per-kind templates and collider edits still resolve from the AUTHOR\'s name; the unit paths and the bundle resources are generated, and the expanded list is written to build/dev_run_mod.json so the build is reproducible.  Names that overlap without a master are flagged, never merged.  The mod json can set build.dev_units instead.')
+    ap.add_argument('--drop-oversized', action='store_true',
+                    help="DEV ONLY, pairs with --dev-units.  A unit is ONE mesh block and every block the game ships uses 16-bit indices, so a mesh over 65,535 verts cannot become one (FINDINGS 9H.39).  Under the old kind grouping such an object was never built - the kind took its first node's mesh, so the big one silently drew as a sibling.  Per-node units force it and build_own_units refuses, correctly.  With this flag the oversized node unit is LEFT OUT, loudly, and the rest of the level still builds - the level lists it as an unresolved name, which is where those missing placements come from.  Split the object in Blender to fix it properly.")
     ap.add_argument('--force', action='store_true',
                     help='build anyway when the .blend is newer than the GLB')
+    ap.add_argument('--offset', default=None, metavar='DX,DY,DZ',
+                    help="forwarded to level_from_glb.py --offset: move every placement by this "
+                         "vector, used to snap a quilt piece onto its cell grid")
+    ap.add_argument('--filter', default=None, metavar='TEXT',
+                    help='with --dev-units: build only the units whose KEY contains this text (a '
+                         'bisect lever: --filter Cube builds just the walls, and the rest come out as '
+                         'unresolved names in the level report instead of being placed)')
     ap.add_argument('--spawn-at', default=None, metavar='X,Y,Z',
                     help='forwarded to level_from_glb.py for a scratch level: put OUR '
                          'player_spawn_marker at these engine coordinates instead of at the centre '
@@ -118,6 +330,31 @@ def main() -> int:
     name = spec['name']
 
     level_res = next(r for r in spec['resources'] if r['type'] == 'level')
+    # QUILT PIECES (FINDINGS 17.16).  A level named
+    # `<env>_quilt_<shape>__<up>_<right>_<down>_<left>__<variant>` is a dungeon tile, and the four side
+    # groups ARE its connectivity: one letter per cell, x = wall, e = through, i = entrance, o = exit, with
+    # len(up) == len(down) and len(right) == len(left).  The name is checked here instead of trusted, and
+    # spelled out, because "it is a hallway west-east with walls north-south" has to be readable in the
+    # build log and not only in a file name.
+    _q = re.match(r'^.*?([a-z0-9]+)_quilt_([a-z0-9_]+)__([a-z]+)_([a-z]+)_([a-z]+)_([a-z]+)__([A-Za-z0-9_]+)$',
+                  level_res['path'])
+    if _q:
+        _env, _shape, _up, _right, _down, _left, _variant = _q.groups()
+        _words = {'x': 'wall', 'e': 'through', 'i': 'entrance', 'o': 'exit'}
+
+        def _side(label, cells):
+            return '%s:%s' % (label, '+'.join(_words.get(c, c) for c in cells) or '-')
+
+        print('quilt   : %s "%s" (%s)   N %s   E %s   S %s   W %s'
+              % (_env, _shape, _variant, _side('', _up), _side('', _right),
+                 _side('', _down), _side('', _left)))
+        print('          a cell letter is one cell of that side: x wall, e through, i entrance, o exit')
+        if not (len(_up) == len(_down) and len(_right) == len(_left)):
+            print('          *** REFUSING the schema: len(up)==len(down) and len(right)==len(left) '
+                  'is required (up=%d down=%d right=%d left=%d)'
+                  % (len(_up), len(_down), len(_right), len(_left)))
+            return 1
+
     level_out = mod_dir / level_res['source']
     unit_dir = mod_dir / next(r['source'] for r in spec['resources']
                               if r['type'] == 'unit').split('/')[0]
@@ -140,6 +377,27 @@ def main() -> int:
         return 2
 
     # -- 1. export ------------------------------------------------------------
+    # A HAND EXPORT LOSES EVERYTHING THE BUILDER KEYS ON (FINDINGS 9H.74): `gauntlet_unit` tags,
+    # the mirror copies (with their signs) and the scatter-host markers.  Without them the mirrored
+    # quadrants arrive baked into the base objects and a geometry-nodes host is placed as if it were
+    # content - the plank stack - so a GLB with no tags is re-exported here through our own exporter.
+    if not args.export and not args.glb and blend and blend.exists() and glb.exists():
+        try:
+            _js = read_glb(glb)
+            _tagged = sum(1 for n in _js.get('nodes', [])
+                          if (n.get('extras') or {}).get('gauntlet_unit'))
+            _mirrors = sum(1 for n in _js.get('nodes', [])
+                           if (n.get('extras') or {}).get('gauntlet_mirror'))
+        except Exception:
+            _tagged = _mirrors = 0
+        # BOTH tests, because a .blend that was saved after an export run carries the unit tags but
+        # still has its mirror MODIFIERS unapplied: judging by tags alone shipped a file with no
+        # mirror copies at all, so every mirrored half was missing (FINDINGS 9H.76).
+        if not _tagged or not _mirrors:
+            print('export  : the GLB carries no gauntlet tags - it was exported by hand, not by\n'
+                  '          blender_export_glb.py, so the mirror copies, the unit keys and the\n'
+                  '          scatter-host markers are all missing.  Re-exporting through the pipeline.')
+            args.export = True
     if args.export:
         if not blend or not blend.exists():
             print('--export needs build.blend to exist (%s)' % blend)
@@ -170,6 +428,153 @@ def main() -> int:
             return 'strip:%s' % (inner if inner.is_absolute() else (HERE / inner))
         rp = Path(path)
         return str(rp if rp.is_absolute() else (HERE / rp))
+    # ----------------------------------------------------------------------------------------
+    # DEV UNITS (FINDINGS 9H.52).  The author's dev rule, in one place and shared with the level
+    # and unit builders: ONLY `LIB_` entries become units, and an object is an INSTANCE of one
+    # only when a `LIB_` master exists for its base name.  Everything else becomes its own unique
+    # unit, keyed by its node index, so two objects that share a name by accident never render as
+    # one another - which is what the "51 of 52 node(s) use a DIFFERENT mesh than this unit is
+    # built from" warning was about.  Roles, per-kind templates and collider edits still resolve
+    # from the AUTHOR's name (dev_key_base); only the unit PATH is per node.  The expanded list and
+    # its resources are written to build/dev_run_mod.json, which the bundle step then uses.
+    # ----------------------------------------------------------------------------------------
+    dev = args.dev_units or bool(build.get('dev_units'))
+    bundle_json = args.mod_json
+    if dev:
+        if not glb.exists():
+            print('--dev-units needs the GLB to exist (%s)' % glb)
+            return 1
+        js = read_glb(glb)
+        dmap = dev_kind_map(js)
+        tagged = dev_unit_tags(js)
+        master_keys = {(js['nodes'][i].get('extras') or {}).get('gauntlet_unit')
+                       for i in tagged
+                       if (js['nodes'][i].get('extras') or {}).get('gauntlet_master')}
+        # an orphaned master has no node in the map, so it is not one of the units being built
+        masters = sorted({k for k in master_keys if k and k in set(dmap.values())})
+        order, seen = [], set()
+        for key in dmap.values():
+            if key not in seen:
+                seen.add(key)
+                order.append(key)
+        cfg = {u['base']: u for u in own}
+        if args.filter:
+            # A BISECT LEVER: keep only the keys the filter names, so one launch can answer "is it the
+            # walls or the bones?" without editing the scene.  The placement the level cannot resolve is
+            # reported as unresolved and dropped, which is exactly what a partial build should do.
+            order = [k for k in order if args.filter in k]
+            print('filter  : %d unit key(s) match %r' % (len(order), args.filter))
+        first_path = next((r['path'] for r in spec['resources'] if r['type'] == 'unit'),
+                          'units/custom/%s' % name)
+        dev_dir = first_path.rsplit('/', 1)[0]
+        # OVERSIZED NODES (FINDINGS 9H.39).  Checked on the node that will SUPPLY the mesh -
+        # a kind's LIB_ master when it has one, else the node itself - because that is what
+        # build_own_units would build and refuse on.
+        LIMIT = 65535
+        key_node = {}
+        for i, node in enumerate(js.get('nodes', [])):
+            if i not in dmap:
+                continue
+            k = dmap[i]
+            lib = node.get('name', '')[:4].upper() == 'LIB_'
+            if k not in key_node or (lib and not key_node[k][1]):
+                key_node[k] = (i, lib)
+        dropped = []
+        for k in list(order):
+            i, _lib = key_node.get(k, (None, False))
+            if i is None:
+                continue
+            node = js['nodes'][i]
+            tot = sum(int(js['accessors'][pr['attributes']['POSITION']]['count'])
+                      for pr in js['meshes'][node['mesh']]['primitives'])
+            if tot <= LIMIT:
+                continue
+            if not args.drop_oversized:
+                print('dev     : *** %s exports %d verts - over the %d a single mesh block may'
+                      ' hold (FINDINGS 9H.39).  Split it in Blender, or re-run with'
+                      ' --drop-oversized to leave it out and build the rest.' % (k, tot, LIMIT))
+                return 1
+            dropped.append((k, tot))
+            order.remove(k)
+        expanded, resources, flagged = [], [], {}
+        for key in order:
+            base = dev_key_base(key)
+            # A LIB_ kind keeps its curated entry (unit path + template).  A node with no master
+            # gets a path of its own, and every policy question is asked of the author's name.
+            entry = cfg.get(key) or (cfg.get(base) if key in masters else None)
+            path = entry['unit'] if entry else '%s/%s' % (dev_dir, dev_unit_slug(key))
+            if entry is not None and not entry.get('template'):
+                # A NATIVE ENTRY (9H.51): the level references the GAME's own unit by name - nothing is
+                # built and nothing is shipped, so the unit arrives with its own mesh, its own MATERIAL
+                # and its own collider.  That is what a `LIB_` naming a game asset wants: a copy of it
+                # has our generic material (and renders untextured), the game's own has its texture.
+                expanded.append({'base': key, 'unit': path, '_dev': 'NATIVE game unit'})
+                print('native  : %-34s -> %s' % (key, path))
+                continue
+            if entry is not None and not entry.get('template'):
+                # A NATIVE ENTRY (9H.51): the level references the GAME's own unit by name - nothing is
+                # built and nothing is shipped, so the unit arrives with its own mesh, its own MATERIAL
+                # and its own collider.  That is what a `LIB_` naming a game asset wants: a copy of it
+                # has our generic material (and renders untextured), the game's own has its texture.
+                expanded.append({'base': key, 'unit': path, '_dev': 'NATIVE game unit'})
+                print('native  : %-34s -> %s' % (key, path))
+                continue
+            if entry is not None and not entry.get('template'):
+                # A NATIVE ENTRY (9H.51): the level references the GAME's own unit by name - nothing is
+                # built and nothing is shipped, so the unit arrives with its own mesh, its own MATERIAL
+                # and its own collider.  That is what a `LIB_` naming a game asset wants: a copy of it
+                # has our generic material (and renders untextured), the game's own has its texture.
+                expanded.append({'base': key, 'unit': path, '_dev': 'NATIVE game unit'})
+                print('native  : %-34s -> %s' % (key, path))
+                continue
+            role = physics.get(base, 'none')          # role_of's own default: the config, else none
+            tpl = entry.get('template') if entry else None
+            if tpl is None and base in by_kind:
+                tpl = resolve_template(by_kind[base])
+            if tpl is None:
+                tpl = templates.get(role) or templates.get('none')
+            if tpl is None:
+                print('dev     : *** no template for %s - the mod json needs build.templates' % key)
+                return 1
+            expanded.append({'base': key, 'unit': path, 'template': tpl,
+                             '_dev': 'LIB_ master kind' if key in masters
+                                     else 'unique - no LIB_ master for %s' % base})
+            resources.append({'type': 'unit', 'path': path,
+                              'source': 'units/%s.unit' % path.replace('/', '_')})
+        flagged = dev_name_overlaps(dmap, set(masters))
+        # the per-kind levers, re-keyed onto the dev keys
+        physics = {k: physics[dev_key_base(k)] for k in order if dev_key_base(k) in physics}
+        by_kind = {k: by_kind[dev_key_base(k)] for k in order if dev_key_base(k) in by_kind}
+        edits_by_kind = {k: edits_by_kind[dev_key_base(k)] for k in order
+                         if dev_key_base(k) in edits_by_kind}
+        own = expanded
+        spec = dict(spec)
+        # BOTH halves of the expansion go in: the resources are what the bundle reads, and
+        # the own_units list is what a rebuild would use - a json with the generated
+        # resources but the ORIGINAL own_units is not reproducible, which is the point
+        # of writing it at all.  A fresh build dict, so the loaded config is not mutated.
+        spec['build'] = dict(spec['build'], own_units=expanded)
+        spec['resources'] = [r for r in spec['resources'] if r['type'] == 'level'] + resources
+        # BESIDE the real one, not in build/: mod_bundle_builder.py resolves every R source
+        # relative to the json's OWN directory, so a copy one level down would look
+        # for units/ and the .level in the wrong place and fail on the first one.
+        dev_json = mod_dir / 'dev_run_mod.json'
+        dev_json.parent.mkdir(parents=True, exist_ok=True)
+        dev_json.write_text(json.dumps(spec, indent=2) + '\n')
+        bundle_json = dev_json
+        print('dev     : %d unit(s) = %d LIB_ master unit(s) + %d unique node(s); the expanded mod json'
+              ' is %s' % (len(own), len(masters), len(own) - len(masters), dev_json))
+        if dropped:
+            print('dev     : %d node unit(s) LEFT OUT as oversized - they will NOT be placed:' % len(dropped))
+            for k, tot in dropped:
+                print('             %-30s %7d verts - split it in Blender (9H.39)' % (k, tot))
+        if flagged:
+            print('dev     : *** %d name(s) overlap and have NO LIB_ master - every one of those'
+                  ' nodes is placed as its own unit (give the kind a LIB_ master to instance it):'
+                  % len(flagged))
+            for k in sorted(flagged):
+                print('             %-30s %d node(s)' % (k, flagged[k]))
+
     # THE COLLIDER OFFSET FILE (FINDINGS 9H.41).  A unit's collider is the template's and is
     # anchored on the TEMPLATE's mesh box, so build_own_units.py moves our mesh onto it - and the
     # level has to be told, or the whole level would sit displaced by those vectors.  One file, two
@@ -179,11 +584,21 @@ def main() -> int:
     if offsets_file.exists():
         offsets_file.unlink()
     for u in own:
+        # A KIND WITH NO TEMPLATE IS A NATIVE UNIT: the level references the GAME'S OWN resource
+        # by hash, nothing is built and nothing is shipped, so the engine instances the game's
+        # mesh, its material and its collider.  `gameobjects/crests/super_jump_plate` is the first
+        # of these on the Lost Mine level.
+        if not u.get('template'):
+            print('\n=== kind %-24s -> NATIVE %s   (not built, not shipped)'
+                  % (u['base'], u['unit']))
+            continue
         tpl = Path(u['template'])
         tpl = tpl if tpl.is_absolute() else (HERE / tpl)
         cmd = [sys.executable, HERE / 'build_own_units.py', glb, tpl,
                '%s=%s' % (u['base'], u['unit']), '--out', unit_dir,
                '--mesh-frame=%s' % frame, '--offsets=%s' % offsets_file]
+        if dev:
+            cmd.append('--dev-units')
         for role, path in templates.items():
             # `strip:PATH` is a template spec, not a path: resolve only the inner path
             if path.startswith('strip:'):
@@ -209,9 +624,64 @@ def main() -> int:
 
     # -- 3. level -------------------------------------------------------------
     cmd = [sys.executable, HERE / 'level_from_glb.py', glb, skeleton, level_out, '--scratch']
+    if dev:
+        cmd.append('--dev-units')
+    if dev and args.filter:
+        cmd.append('--own-only')
+    if args.offset:
+        cmd += ['--offset', args.offset]   # a partial build places only what it ships
+    # RECORD THE NODE -> UNIT MAPPING the level is built with, so a location diff does not have to
+    # guess it from slugs or from the (hand-maintained, often stale) own_units list in the mod json.
+    try:
+        import json as _json
+        _map = mod_dir / 'build' / 'unit_map.json'
+        _map.parent.mkdir(parents=True, exist_ok=True)
+        _map.write_text(_json.dumps({u['base']: u['unit'] for u in own}, indent=2) + '\n')
+    except Exception as exc:
+        print('units   : (could not record build/unit_map.json: %s)' % exc)
     for u in own:
         cmd += ['--own-unit', '%s=%s' % (u['base'], u['unit'])]
+        # NATIVELY-REFERENCED KINDS (FINDINGS 9H.51).  An own_unit with no template is not built
+        # at all: the level references the GAME's own unit, whose mesh is already in the engine
+        # frame, so a node rotation that exists only to compensate the AUTHOR's mesh frame is
+        # applied TWICE and the prop renders ~90 degrees off - which is what the jump plate did in
+        # game.  `rotation_fix` (Q: native unit mesh -> the author's node mesh) is that
+        # compensation, measured from the two vertex sets by check_native_unit_frame.py.
+        rf = u.get('rotation_fix')
+        if rf:
+            cmd += ['--rotation-fix',
+                    '%s=%s' % (u['unit'], ','.join('%.6f' % float(v) for v in rf))]
+            print("                  rotation fix %-24s %s   (native unit: its mesh is the game's)"
+                  % (u['base'], [round(float(v), 4) for v in rf]))
     cmd += ['--unit-offsets', str(offsets_file)]
+    # THE PIECE'S OWN CELLS (FINDINGS 9H.62).  auto_scale: "cull" keeps only the placements inside
+    # the box the quilt name declares and drops the rest (a prop palette parked beside the hall, a
+    # reference rig).  fill/fit rescale instead, see snap_level_to_grid below.
+    quilt = build.get('quilt') or {}
+    # THE LEVEL ORIGIN COMES FROM THE SCENE (the marker root), and BOTH the cull box and the scaling
+    # pivot use it.  A piece is authored about that marker; the content's own bounding box is not the
+    # origin and anchoring on it is what threw the hall 85 units sideways (9H.70).
+    origin_node = quilt.get('origin_node', 'LEVEL_ROOT')
+    origin = level_origin(glb, origin_node, 0 if str(frame) == 'engine' else 90) if quilt else None
+    if origin is not None:
+        print('grid    : level origin = %s at engine (%.3f, %.3f, %.3f)'
+              % (origin_node, origin[0], origin[1], origin[2]))
+    if str(quilt.get('auto_scale', 'none')).startswith('cull'):
+        cmd += ['--quilt-cull', '%gx%g,%g' % (float(quilt.get('cells_ns', 1)),
+                                              float(quilt.get('cells_ew', 1)),
+                                              float(quilt.get('cell_units', 16)))]
+        if origin is not None:
+            cmd += ['--quilt-origin', '%.4f,%.4f' % (origin[0], origin[1])]
+    cmd += ['--mesh-frame', frame]
+    if frame != 'auto':
+        # the placements' frame must agree with the meshes' or the orientation check treats the
+        # export as mixed and skips itself (see FINDINGS 9H.55)
+        cmd += ['--placements-frame', frame]          # the UNITS get it, so the LEVEL must agree (9H.37/9H.42):
+                                            # a scene whose flat meshes vote the wrong way otherwise
+                                            # detects a different frame from the one the units were
+                                            # built in, and every rotation comes out flipped.
+    if build.get('default_material'):
+        cmd += ['--default-material', str(build['default_material'])]
     if args.spawn_at:
         cmd += ['--spawn-at', args.spawn_at]
     spawn_node = args.spawn_at_node or build.get('spawn_node')
@@ -220,9 +690,12 @@ def main() -> int:
     if not run(cmd, 'level %s' % level_out.name):
         return 1
 
+    if build.get('quilt'):
+        snap_level_to_grid(level_out, build['quilt'], origin)   # cull happened in level_from_glb
+
     # -- 4. bundle ------------------------------------------------------------
     out_dir = (mod_dir / 'build' / 'bundles' / name) if args.no_deploy else (deploy_dir / name)
-    if not run([sys.executable, HERE / 'mod_bundle_builder.py', args.mod_json, '--flat',
+    if not run([sys.executable, HERE / 'mod_bundle_builder.py', bundle_json, '--flat',
                 '-o', out_dir], 'bundle %s' % name):
         return 1
 
