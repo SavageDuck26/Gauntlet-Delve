@@ -120,6 +120,58 @@ def unrealize_geometry_instances():
 
 import mathutils  # noqa: E402  (Blender always provides it)
 
+# THE CANONICAL REFLECTION, expressed in the MODEL's own space.  Every reflection of a model differs
+# only by a rotation, so baking THIS one into the variant's mesh and letting the placement carry the
+# leftover rotation gives every reflected copy of that model the SAME mesh - which is what makes a
+# mirrored model cost one unit instead of one unit per placement.  It is self-inverse.
+REFLECT_X = mathutils.Matrix.Diagonal((-1.0, 1.0, 1.0, 1.0))
+
+
+def baked_reflection(obj, local_matrix, at_world):
+    """A copy of `obj` whose MESH carries the reflection, so its transform stays positive.
+
+    WHY THIS EXISTS.  A mirror was carried as a NEGATIVE OBJECT SCALE, which is what a level record's
+    transform can hold and which puts the geometry in exactly the right place - but a reflection has
+    determinant -1, so it also REVERSES TRIANGLE WINDING.  This renderer does not compensate for a
+    negative scale, so the mirrored side's front faces become back faces and are culled: the author's
+    report was "mirrored objects aren't keeping the correct normals, some faces are culling", with the
+    geometry itself correctly placed.
+
+    Baking the reflection into a private mesh and flipping the normals puts the winding back where the
+    shader expects it, and the placement keeps an ordinary positive scale - so nothing downstream has to
+    know a reflection ever happened.  The mesh is a COPY, so the mirrored half becomes its own unit; that
+    is the cost of correct orientation, and it is the only way to have both halves face outward while
+    each is placed with a positive transform.
+
+    `local_matrix` is the reflection expressed in the object's own frame; `at_world` is the transform the
+    copy is left with, so callers pick where the result ends up without touching the mesh again.
+
+    Returns None when the object has no mesh of its own.  A CURVE host (`Planks`, whose geometry-nodes
+    modifier instances the planks) cannot be baked or winding-flipped here, and it does not need to be:
+    it is never placed, and its mirror is applied to each INSTANCE by realize_instances().  Callers fall
+    back to the old negative-scale carry for those.
+    """
+    if obj.type != 'MESH' or not isinstance(obj.data, bpy.types.Mesh):
+        return None
+    dup = obj.copy()
+    dup.data = obj.data.copy()              # private mesh: the reflected one
+    dup.data.transform(local_matrix)
+    if local_matrix.determinant() < 0.0:
+        # a reflection reverses the winding of every triangle: put the faces back outward
+        try:
+            dup.data.flip_normals()
+        except Exception:
+            import bmesh
+            bm = bmesh.new()
+            bm.from_mesh(dup.data)
+            bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+            bm.to_mesh(dup.data)
+            bm.free()
+    dup.parent = None
+    dup.matrix_world = at_world
+    return dup
+
+
 
 def realize_instances():
     """Make the evaluated OBJECT INSTANCES real, so the exporter writes them (FINDINGS 9H.54).
@@ -194,10 +246,27 @@ def realize_instances():
         # THE HOST'S MIRROR, applied to the INSTANCE's matrix: the host is what carries the
         # MIRROR modifier (FINDINGS 9H.80), the instanced LIB model never does.
         for k, mm in enumerate(mirrored_matrices(host, mw)):
-            mobj = obj.copy()               # copy() already shares the data: one unit, many placements
-            mobj.name = '%s_mirror%d' % (obj.name, k)
-            mobj.parent = None
-            mobj.matrix_world = mm
+            # BAKE THE REFLECTION (see baked_reflection).  Carrying it as a negative scale placed the
+            # geometry correctly but reversed the winding, and this renderer does not compensate, so the
+            # mirrored instances had their front faces culled.  local = mw^-1 @ mm expresses the
+            # reflection in the instance's own frame; the copy stays at the UNREFLECTED matrix so the
+            # resulting world transform is exactly mm.
+            # A = mm @ REFLECT_X  =>  A @ REFLECT_X = mm, so the variant's canonically-reflected mesh
+            # lands exactly on mm, and det(A) = +1 keeps the placement's scale positive.  ONE VARIANT
+            # PER MODEL: REFLECT_X is identical for every instance of `src`, so they all bake the same
+            # mesh and share one unit key - keying per instance created 31 extra units
+            # (plank_001_inst_001_mirror0.unit, ... measured).
+            mobj = baked_reflection(obj, REFLECT_X, mm @ REFLECT_X)
+            if mobj is None:
+                # an instanced CURVE/etc: cannot be baked; keep the old negative-scale carry
+                mobj = obj.copy()
+                mobj.data = obj.data
+                mobj.parent = None
+                mobj.matrix_world = mm
+            else:
+                base = src.name[4:].strip() if src.name[:4].upper() == 'LIB_' else src.name
+                mobj['gauntlet_unit'] = '%s_mirror' % base
+            mobj.name = '%s_mirror' % obj.name
             mobj['gauntlet_mirror_of'] = src.name
             coll.objects.link(mobj)
             made_mirrored += 1
@@ -262,6 +331,12 @@ def realize_mirrors():
             # mirrors per axis and then mirrors the RESULT, so `use_axis = (X, Y)` yields the base,
             # the X mirror, the Y mirror and the X-then-Y mirror.  Making only the last one halved the
             # wall: what shipped was one quadrant of four.
+            # ONE REFLECTED VARIANT PER MODEL.  Every reflection of a model differs from REFLECT_X only
+            # by a rotation, so the canonical reflection is baked once into the variant's mesh and each
+            # reflection case places that same mesh with the leftover rotation - one extra unit per
+            # mirrored model, not one per placement (keying per object produced 40 units).
+            variant_key = '%s_mirror' % (obj.name[4:].strip()
+                                         if obj.name[:4].upper() == 'LIB_' else obj.name)
             for mask in range(1, 1 << len(axes)):
                 mirror = mathutils.Matrix.Identity(4)
                 label = []
@@ -274,30 +349,41 @@ def realize_mirrors():
                 else:
                     world = obj.matrix_world @ mirror @ obj.matrix_world.inverted()
                 M = world @ obj.matrix_world
-                loc, rot, scl = M.decompose()
-                dup = obj.copy()
-                dup.data = obj.data                   # SHARES the model: one unit, not two
+                if M.determinant() > 0.0:
+                    # TWO REFLECTIONS COMPOSE TO A ROTATION.  For `use_axis=(X,Y)` the third copy (X+Y)
+                    # is a 180 deg rotation with determinant +1, so the source mesh already winds
+                    # correctly under it: place the ORIGINAL unit and create no variant at all.  This is
+                    # exactly the author's report - the xy mirror rendered fine while x and y culled.
+                    dup = obj.copy()
+                    dup.data = obj.data
+                    dup.parent = None
+                    dup.matrix_world = M
+                    dup['gauntlet_unit'] = key
+                else:
+                    # A TRUE REFLECTION.  A = M @ REFLECT_X  =>  the variant's canonically-reflected
+                    # mesh lands exactly on M, and det(A) = +1 keeps the record's scale POSITIVE - the
+                    # negative sign that reversed the winding is gone.
+                    dup = baked_reflection(obj, REFLECT_X, M @ REFLECT_X)
+                    if dup is None:
+                        # a CURVE host cannot be baked; it is never placed and realize_instances()
+                        # mirrors each of its instances instead, so there is nothing to add here.
+                        continue
+                    dup['gauntlet_unit'] = variant_key
                 # KEEP EVERY OTHER MODIFIER (FINDINGS 9H.76).  `Planks` is NODES -> MIRROR, so a copy
                 # that dropped the whole stack had no curve instancing left and the mirror looked
-                # half-built.  Only the MIRROR modifiers come off; the mirror itself is the
-                # placement's transform.
+                # half-built.  Only the MIRROR modifiers come off; the reflection is in the mesh now.
                 for _mm in [x for x in dup.modifiers if x.type == 'MIRROR']:
                     dup.modifiers.remove(_mm)
-                dup.name = '%s_mirror_%s' % (obj.name, ''.join(label))
+                # STRIP THE LIB_ PREFIX: a baked variant has its own mesh, so it is NOT a master and
+                # must not be counted as one (leaving the prefix took tag_units from 37 to 67 masters).
+                base = obj.name[4:].strip() if obj.name[:4].upper() == 'LIB_' else obj.name
+                dup.name = '%s_mirror_%s' % (base, ''.join(label))
                 bpy.context.scene.collection.objects.link(dup)
-                dup.parent = None
-                # glTF DROPS A NEGATIVE NODE SCALE, so the copy is written with the magnitudes and the
-                # SIGNS go in extras: one axis mirrored is a reflection (determinant -1), which no
-                # rotation can express, and the level writer puts the sign back on the record's scale.
-                dup.matrix_world = mathutils.Matrix.Translation(loc) @ rot.to_matrix().to_4x4() @ \
-                    mathutils.Matrix.Diagonal([abs(v) for v in scl] + [1.0])
-                dup['gauntlet_scale'] = [float(v) for v in scl]
-                dup['gauntlet_mirror'] = '+'.join(label)
                 # gauntlet_mirror_of, NOT gauntlet_instance_of: a mirror copy is PLACED, and the
                 # builder treats every gauntlet_instance_of TARGET as a scatter template it must not
                 # place - which skipped the author's planks themselves (9H.73).
+                dup['gauntlet_mirror'] = '+'.join(label)
                 dup['gauntlet_mirror_of'] = obj.name
-                dup['gauntlet_unit'] = key
                 made += 1
                 axes_named['+'.join(label)] = axes_named.get('+'.join(label), 0) + 1
             obj['gauntlet_unit'] = key
@@ -327,15 +413,44 @@ def tag_units():
             key = o.name[4:].strip() or o.name
             master_of.setdefault(o.data.name, key)
     tagged = 0
+
+    def lib_own_key(name):
+        """The unit key of a LIB_-named object: LIB_ off, `_inst` copies collapsed onto their model.
+
+        THE AUTHOR'S RULE (2026-11-01): a `LIB_` object is ALWAYS its own unit, so Blender's numeric
+        suffixes must NOT be stripped here.  `LIB_Plank`, `LIB_Plank.001` ... `LIB_Plank.011` are twelve
+        different models - and base_name(), whose job is to merge `Floor` with `LIB_Floor`, merges them
+        too and hands all twelve the FIRST master's mesh.  Measured: plank_001..004 all shipped the same
+        124-vertex mesh while the GLB held 124/226/159/224/226/163/117/165.
+
+        `_inst` is the export's own suffix for a realised instance copy (realize_instances) and for a
+        baked mirror (realize_mirrors names them `<model>_mirror_<axes>`; a mirror is its own unit and
+        keeps its own name), so an instance collapses back onto its model while a mirror stays distinct.
+        """
+        n = name[4:].strip() if name[:4].upper() == 'LIB_' else name
+        # A REFLECTED COPY COLLAPSES TO `<model>_mirror`, whichever path made it: an instance mirror is
+        # `LIB_Plank.001_inst.001_mirror` and an object mirror is `LIB_Plank.001_mirror_x`.  They bake the
+        # SAME canonical REFLECT_X mesh, so one variant per model is correct and they must share the key.
+        mirrored = '_mirror' in n
+        if '_inst' in n:
+            n = n.split('_inst', 1)[0]
+        if mirrored:
+            n = n.split('_mirror', 1)[0].rstrip('_') + '_mirror'
+        return n.strip() or name
+
     for o in bpy.data.objects:
         if o.type != 'MESH' or o.data is None:
             continue
-        key = master_of.get(o.data.name)
-        if key is None:
-            continue                      # no LIB_ master uses this data: it is its own unit
+        if o.name[:4].upper() == 'LIB_':
+            # EVERY LIB_ OBJECT IS ITS OWN UNIT, whether or not it shares mesh data with another one.
+            key = lib_own_key(o.name)
+        else:
+            key = master_of.get(o.data.name)
+            if key is None:
+                continue                  # no LIB_ master uses this data: it is its own unit
         o['gauntlet_unit'] = key
         if o.name[:4].upper() == 'LIB_' and not o.get('gauntlet_instance_of') \
-                and not o.get('gauntlet_mirror_of'):
+                and not o.get('gauntlet_mirror_of') and '_inst' not in o.name:
             o['gauntlet_master'] = True     # a realised COPY of a master is an instance, not a master
         tagged += 1
     return tagged, len(master_of)

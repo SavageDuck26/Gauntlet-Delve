@@ -424,3 +424,102 @@ matches your needs (its physics/collision come along for the ride).
   `*.texonly`, `*.allslots`, `*.scratchunit`, `*.hammat` in the bundle dirs.
 - Next consolidation step (untested): merge into ONE 4-resource bundle now that
   every resource type is proven.
+
+## 11. WHERE WE ARE (2026-11-01): the quilt piece, working, and what each part is
+
+This is the state the build is in after the `duckomp_room` quilt work. Everything below was confirmed
+in-game by the author unless it says otherwise. The long-form day-by-day record is `FINDINGS.txt`
+9H.99-9H.113; this section is the summary you want to read first.
+
+### 11.1 What ships
+
+`scripts/build_level_mod.py scripts/arena_mod/quilt_test_mod.json --export` takes the author's
+`.blend` to a deployed, verified bundle in one command:
+
+    export  -> blender_export_glb.py        (realise instances, bake mirrors, per-LIB_ units)
+    units   -> build_own_units.py           (one splice per kind, on a native template)
+    level   -> level_from_glb.py --scratch  (our entity table, no donor)
+    package -> mod_bundle_builder.py --flat
+    verify  -> check_deployed_bundle.py     (manifest AND every unit's trailer)
+
+Current `CustomRunLevel` at `mods/bundles/`: **45 resources = 1 package + 1 level module + 2 textures +
+1 material + 40 units**, 169 placements -> 171 level records. `check_deployed_bundle.py` prints "every
+unit agrees with the native template whose trailer it wears".
+
+Materials in the level: **112 placements of our wood** (`0xa7303f91a211e285`), **14 of the game's own
+water** (`0x24e90bd10dfcaf16`), and **43 native placements keep theirs** (`0x71a5f63129626987`).
+
+### 11.2 The rules that turned magenta into wood (9H.106)
+
+The material resolver is a CLOSED DATA LOOP: unit mesh-block string -> thin hash -> the material that
+REGISTERS that same thin -> that material's texture slots. A custom material only resolves if every link
+is novel and every texture slot points at a texture that ships:
+
+- novel hashes at every level (unit, material, texture, and the swatch name the mesh block stores);
+- the material registers the unit's swatch thin - not just any thin;
+- the material's shader must be resident in the module (ours is cloned from `caves_dragon_bones`,
+  shader `0x708cf770093fc934`);
+- every texture slot points at a shipped texture (a normal map needs the ATI2/BC5 header below).
+
+A kind that keeps a NATIVE look needs THREE settings, and missing any one fails differently:
+
+    unit_materials[path]      = <native material>   footer          absent -> renders OUR material
+    footer_exclude           += [slug]              stamp guard     absent -> the global stamp eats it
+    unit_mesh_material[path]  = <swatch name>       mesh block      absent -> material bound, swatch missed
+
+**MAGENTA = the MATERIAL was not found. A MISSING TEXTURE = the material was found, its SWATCH was not.**
+That distinction is what identified the water (9H.111).
+
+Textures are written by `resource_tools/texture_tools.py` with an NVIDIA-native DDS header: `UVER`@0x3c,
+`NVTT`@0x44, `0x00020100`@0x48, and `DDPF_NORMAL 0x80000004` + `A2XY`@0x58 for ATI2/BC5 normal maps.
+
+### 11.3 Mirrors: bake the reflection, never carry a negative scale
+
+A level record can hold a negative scale and the geometry lands correctly - but the reflection reverses
+triangle winding and this renderer does not compensate, so the mirrored side's faces are culled. So the
+exporter bakes the reflection into a private mesh and flips its normals, then places it at `A = M @ S`
+(with `S` the reflection): `A @ S = M`, so the geometry still lands exactly where Blender has it, while
+the record keeps a positive scale. One reflected variant per MODEL (30 variants, not one per instance).
+An X+Y mirror is a rotation (determinant +1), so it needs no variant at all.
+
+### 11.4 Collision is the TEMPLATE'S TRAILER, and the floor is what works
+
+A mesh carries no collision. Every unit wears the physics blob of the native template it was spliced
+into, and the build reads that blob back out of the file it just wrote:
+
+    caves floor  0xea19fa9b9a9dc86a   108 B, nav 'floor',   3 sub-shapes   <- all 40 of our units
+    caves pillar 0xf8d74c42991589b7   220 B, nav 'blocker', 7 sub-shapes
+
+Role selection is `name flag (_walkable/_collision) -> build.physics[base] -> 'none'`, and `'none'` maps
+to the FLOOR template. **TRIED AND REVERTED (9H.112):** pointing the 24 plank bases at `'collision'` did
+give them the 220 B blocker, and it "ruined all of the collision". `none -> floor` is the working state -
+do not swap a quilt kind onto the pillar template. What makes the author's own planks collide in the
+asset they came from is therefore NOT the unit role, and it is not the mesh either (measured:
+`LIB_Plank` carries no properties, modifiers, children, vertex groups or collider objects at all).
+
+### 11.5 Instancing: realise the scatter, and the scatter must pick
+
+`blender_export_glb.py` unrealises/realises geometry-nodes instances so each becomes a placement of its
+own model - currently **65 instances realised and 31 instance mirrors**. A scatter whose
+`Instance on Points` has `Pick Instance=True` with an unlinked `Instance Index` puts EVERY instance on
+child 0; the author fixed that in the `.blend`, and the export now spreads across `LIB_caves_bone_02`
+(22), `LIB_caves_bone_01` (14), the eleven planks (5-7 each), `Wood` (8) and `LIB_Topside` (5).
+The ribcage is recognised as a native prop (`props/d01_caves/caves_bone_ribcage_01`, 7 placements, not
+built and not shipped), as are the bones and the dragon jaw.
+
+### 11.6 Open items
+
+- **Mirror north-south offset (9H.113).** The export is provably exact - 30 mirrored/base pairs, world
+  AABB centres, `dy = dz = 0.000`. In the LEVEL the base/mirror records pair by identical scale and sit
+  ~4 units apart in y (`-4.119, -4.076, -3.600`) with z and scale exact. That is the author's "just a
+  little off on the north-south"; the stage that moves y is not yet named.
+- **Per-instance materials.** One swatch name is the lookup key, so a per-surface material means one
+  novel swatch + material + footer per surface. Deferred.
+- **Stale units.** `scripts/arena_mod/units/` keeps files from earlier naming (`ribcage_node58.unit`,
+  418 KB, old jaw units). Verified NOT shipped (the bundle carries only what the manifest lists), but
+  they clutter the deploy listing; a sweep before packaging would tidy it.
+- **`MaterialProbe` is not viable (9H.94/9H.95).** Hooking the engine's material resolver `FUN_00670190`
+  with MinHook crashes at startup - the trampoline cannot be built for a function that begins `83 ec 24`
+  (a 3-byte instruction) and execution lands at `0x00C500C4`. The loader ships the probe DISABLED
+  (`[MaterialProbe] Enabled=0`) and defaults to off. Do not enable it without verifying the trampoline.
+

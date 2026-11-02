@@ -15388,3 +15388,1453 @@ DO NOT REPEAT THESE (each one cost a build)
   * building from a hand export - no tags, no mirror copies, no host markers;
   * a bare `gunzip`/copy of a level into a bundle - the resource body must be rebuilt, and the
     pointer table at table_end+24 must stay all zero or the load crashes in memcpy.
+
+9H.86 THE MESH BLOCK'S MATERIAL NAME IS WHAT A CUSTOM UNIT RESOLVES (screening test)
+
+Symptom that narrowed it: ONLY the custom units were magenta - every native unit drew correctly - and
+neither the level record's material_hash, nor the unit trailer string, nor the footer hash changed that.
+The remaining place a unit can name a material is its MESH BLOCK, whose layout is
+`material_count x {u32 len, name string}` (16.2).  This builder was writing `m_<object name>` there - a
+LABEL, not a resource ("m_standing_plank", "m_cube") - which is exactly a magenta unit.
+
+Fixed: the name is taken from the GLB material the source node wears, so the author's own Blender
+material names travel through:
+
+    caves_water   -> m_caves_water_01      (a name the corpus knows)
+    standing_plank-> m_standing_plank      (the author's label)
+
+SCREENING TEST (the author's idea, and a good one): apply a DIFFERENT game material to each plank
+instance in Blender, rebuild once, and see which planks stop being magenta.  One build then tests a
+dozen candidate names, and whichever resolve tell us the convention without another guess.  The plank
+units available as test slots: plank, plank_001..011, standing_plank, wood_support, wood_support_002.
+`--material-name=NAME` still exists as a global override and `build.unit_materials` still patches the
+trailer, but neither is the mechanism this test is probing.
+
+9H.87 DISASSEMBLED: FUN_00670190 RESOLVES THE MATERIAL BY A 32-BIT HASH OF THE MESH BLOCK'S STRING
+
+No more guessing about which field binds.  FUN_00670190 (VMA 0x670190), read directly:
+
+    mov 0x1dc(%eax),%ebx          ; the unit's MESH COUNT
+    ...
+    mov 0x1e4(%eax),%eax          ; the mesh array, 16-byte elements
+    push 0x8(%eax,%ecx,1)         ; *(mesh_array + i*16 + 8) = the MESH's material-name pointer
+    call 0x629fe0                 ; wraps that char* and returns a u32 in edx
+    mov 0x34(%esi),%edx           ; esi = the MATERIAL MANAGER: count at +0x34, array at +0x3c
+    mov 0x3c(%esi),%ebx
+    ...  shl $0x5 (x32), element stride 96, cmp [edx+ebx] against the hash  -> BINARY SEARCH
+
+and 0x406210 - the string -> u32 converter - pushes BOTH Murmur multipliers:
+
+    push $0xc6a4a793        ; the 64-bit Murmur constant
+    push $0x5bd1e995        ; the 32-bit Murmur constant   -> MurmurHash32 with seed 0xc6a4a793
+
+So the chain is: mesh block material string -> 32-bit Murmur (seed 0xc6a4a793) -> binary search of a
+sorted 96-byte-entry manager array.  The unit's TRAILER, its FOOTER HASH and the level record's
+material_hash play no part in it - which is why patching those three changed nothing (9H.83-9H.86).
+For the lookup to hit, hash32(the mesh string) must equal hash32(the material resource's name), i.e. the
+mesh block must name the material resource EXACTLY.
+
+MY murmur2 IMPLEMENTATION DOES NOT REPRODUCE THE TEXTBOOK VALUE for a known string, so it is not yet
+trusted.  Rather than guess at it, the engine already prints the answer itself:
+
+    "Failed looking up material: '%s' in material manager for mesh '%s' in unit '%s'"
+
+That string exists only in gauntlet.exe and nowhere in any log, so it goes to stdout.  Capturing the
+game's stdout (Steam launch option `PROTON_LOG=1 %command%`, log at ~/steam-<appid>.log) gives the exact
+name the engine looked up for our planks and mesh/unit names with it - the value that must match our
+material resource.
+
+9H.88 SIDESTEPPING THE UNVERIFIED HASH: MAKE THE MESH STRING EQUAL TO THE RESOURCE NAME
+
+9H.87 showed the lookup is `hash32(mesh block material string)` binary-searched in the material manager,
+with hash32 being a 32-bit Murmur seeded 0xc6a4a793 - and my implementation of it does not reproduce a
+textbook value, so it must not be trusted.  But the lookup only needs the two hashes to be EQUAL, and no
+hash can distinguish two identical strings.  So:
+
+    build.mesh_material      = "materials/wood"        the mesh block's material string
+    resource path shipped    = "materials/wood"        the material resource's name
+
+byte-identical, therefore hash32(mesh) == hash32(resource) under ANY hash function the engine uses.  The
+material itself is the walkable template's own, unmodified, so if it still fails the failure cannot be
+the remap, the textures, or the hash - it would have to be that the manager is not keyed by resource
+name at all, and the next step would be to dump the manager's sorted array at runtime.
+
+This also supersedes the three earlier dead ends: the trailer string (9H.83), the footer hash (9H.84) and
+the level record's material_hash (9H.85) are not read by FUN_00670190.
+
+9H.89 THE MATERIAL WAS NEVER REMAPPED: build_level_mod.py HAD NO MATERIAL STAGE
+
+The last five tests could not have worked, and not because of the name lookup.  `grep build_materials
+build_level_mod.py` returned NOTHING: the pipeline never regenerated the material, so every bundle
+shipped whatever `build/materials/wood_damaged_dark_mat.material` happened to be on disk - and the
+last time it was written by hand it was written by the NO-REMAP CONTROL, i.e. it was byte-identical
+to the cloned native `04d8b35043c51085.material`:
+
+    cmp -l build/materials/wood_damaged_dark_mat.material raw/04d8b35043c51085.material   -> no output
+    entry 2: thin 0x3aa8b87e (diffuse_map)  -> 0xc95186f4cf334ca3   the TEMPLATE's texture
+
+The material therefore bound the template's textures, which this package does not ship.  A material
+whose textures are missing draws magenta for exactly the same reason a material that does not resolve
+does, so "no-remap is magenta too" never distinguished the two - the control was uninformative and the
+remap was never actually under test.  This is also why patch order in mind/slot did not matter.
+
+FIXED IN THE PIPELINE (`-- 2b. materials`, build_level_mod.py), three guarantees:
+  1. the texture manifest is re-dumped whenever the .blend is newer than it;
+  2. build_materials.py ALWAYS runs, and stops the build if a patch cannot be applied;
+  3. THE GUARD: the written material is RE-READ and its diffuse_map/normal_map 64-bit entries must be
+     name hashes of texture resources that this bundle ships.  If not, the build REFUSES, because a
+     missing-texture material and a missing-material material look identical in game.
+
+Also fixed, found by that stage's first run: `for role, path in templates.items():` assigned the
+resolved template path to `spec`, the same name as the mod json's config dict, in the SAME function
+scope.  After the units stage `spec` was a string, so the materials stage died with
+`AttributeError: 'str' object has no attribute 'get'`.  The loop variable is now `tpl_spec`.
+
+VERIFIED IN THE DEPLOYED BUNDLE (unpacked, not grepped in the compressed file):
+    contains the remapped material bytes : True at 0x818377
+    binds custom/duckomp_room/wood_damaged_dark_diff 0x93e7c4bb33a30d59 : True
+    binds custom/duckomp_room/wood_damaged_dark_norm 0x0ab685a2471f63b2 : True
+    native 0xc95186f4cf334ca3 / 0xbaab7165e02a1a85 still shipped : False, False
+with the mesh block string == the material resource name == `materials/wood` (9H.88), the manager
+key is equal by construction, so this build tests the CONTENT for the first time.  If it is still
+magenta it is now genuinely the name lookup, and the remaining lever is a loader hook that logs the
+lookup key (FUN_00670190) rather than further guessing.
+
+9H.90 THE LEVEL RECORD IS THE MATERIAL BINDING - AND --unit-material WAS KEYED WRONG ALL ALONG
+
+Runtime evidence from the loader's own name-mining capture (binaries/runtime_names.tsv, 538,895 names,
+hash hook live on RVA 0x406210):
+
+    materials/wood    <- the ONLY `materials/...` string hashed in the entire game
+    m_cryptsmooth_floor_01, s_cavestruct_bricks_01, z_cavestruct_bricks_01_unwalkable_01..05  <- bare
+                         names, hashed exactly where a quilt's blocks load
+    materials/m_crane_custom  - NEVER hashed, so the crane's material was never resolved either and
+                         "the crane works" was never evidence for a material path form
+
+So the unit mesh-block string does reach a hasher, and bare swatch names are what the game hashes -
+but the swatch names are not in the material blobs (no strings at all in a .material) and not in any
+readable data file, i.e. that manager is populated from the game's own content and a mod cannot add
+an entry to it by naming one.
+
+THE FIELD THAT ACTUALLY BINDS is the level ENTITY's 64-bit material hash (level_from_glb.py reads it
+at `rec + 40`).  Corpus proof: of the 280 kinds in Data/kind_materials.json, **232 carry a value that
+IS a material RESOURCE name hash** from 04_bundle_resources.csv - e.g. blocks/d01_caves/pillars/
+cavestruct_pillar_01 -> 0x07d5e903915d9771 -> `blocks/d01_caves/caverock_set`.  The level names a
+material RESOURCE, the engine loads it from the loaded packages, and that is what an entity renders
+with.  A kind whose corpus value is 0 (most floors) has no override and falls back to the unit's own
+mesh-block material.
+
+THE BUG, and it is why "an override was already tried and failed": `--unit-material UNIT=MATERIAL`
+writes `murmur64(MATERIAL)`, and its key is matched against `p['unit']`, the unit's RESOURCE PATH.  The
+earlier attempt keyed it `standing_plank` - the AUTHOR's object name - so no record ever matched, the
+level shipped with the borrowed native material (props/d01_caves/caves_bone_01, whose textures are not
+in this bundle), and the conclusion "overrides do not work" was drawn from a test that changed nothing.
+That test was also run while the material still bound native textures (9H.89), so it was doubly null.
+
+FIX: level_from_glb.py accepts `*` as the unit key, applying the material to every kind, and the mod
+now sets build.unit_materials = {"*": "materials/wood"}.
+
+VERIFIED IN THE DEPLOYED LEVEL:
+    occurrences of 0xF228D3C8AEE80E83 (= murmur64('materials/wood')) : 169
+    occurrences of 0x71A5F63129626987 (the borrowed native material)   : 0
+    the bundle ships `materials/wood` with exactly that name_hash, it binds the bundle's own
+    custom/duckomp_room/wood_damaged_dark_diff + _norm, and both of those are in the same package.
+169 is the placement count exactly, so every entity in the piece now names OUR material.
+
+9H.91 A `*` MATERIAL WILDCARD HIT THE GAME'S OWN PROPS - AND THAT WAS THE BEST TEST YET
+
+`build.unit_materials = {"*": ...}` applied to every placement, including the piece's NATIVE props
+(caves_dragon_skull_01_jaw, caves_bone_01/02, caves_bone_ribcage_01 - 41 placements) which had been
+rendering correctly with native materials.  In game they all went magenta.  That is a controlled
+experiment by accident: native geometry + OUR material = magenta, native geometry + NATIVE material =
+fine.  So the engine does NOT resolve our material resource (`materials/wood`, 0xF228D3C8AEE80E83) at
+all - if it did, those props would have drawn wood.
+
+FIXED: `*` is now "every unit this build generated", not "every placement".  `--own-unit` cannot be the
+test, because a native unit is passed the same way (its entry simply has no template); the test is the
+CORPUS - a unit some shipped level places is the game's, one it never places is ours:
+
+    own_paths = {p for p in OWN_UNITS.values() if p not in corpus}
+
+the level now prints its own material split every build, which is what would have caught this at once:
+
+    material: 128 of OUR placement(s) -> 0xf228d3c8aee80e83 x128
+    material: 41 NATIVE placement(s) keep their own -> 0x71a5f63129626987 x41
+
+9H.92 THE A/B THAT SEPARATES "OUR MATERIAL" FROM "OUR UNIT"
+
+Every material theory so far assumed the unit was fine and the material was wrong.  It was never
+tested the other way round.  A material hash the engine demonstrably resolves is
+`props/d01_caves/caves_dragon_bones` = 0x71a5f63129626987 (the native props in this same piece use it
+and render), so this build points OUR 128 placements at THAT:
+
+    material: 128 of OUR placement(s) -> 0x71a5f63129626987 x128
+    material: 41 NATIVE placement(s) keep their own -> 0x71a5f63129626987 x41
+
+169 placements, ONE material, the one the working natives wear.  Outcomes:
+  * planks turn to bone texture  -> the level-record material path works on our units, our mesh is
+    fine, and the failure is OUR MATERIAL RESOURCE (its payload / shader / texture set).
+  * planks stay magenta          -> the fault is in OUR UNIT - its mesh block, material-group table or
+    vertex declaration - not in any material.  That is the one hypothesis four different material
+    approaches could never see, and it would explain why every one of them failed identically.
+
+9H.93 THE A/B IN 9H.92 WAS MIS-DESIGNED, AND THE ENGINE CAN NOW BE MADE TO NAME THE FAILURE
+
+9H.92 changed only the LEVEL RECORD and left the unit's mesh-block string at `materials/wood`.  The
+mesh string is what FUN_00670190 hashes, so that test varied nothing on the path that matters: "all
+magenta" from it says only that the record material does not override the mesh-block material, not
+that a native material cannot render our geometry.  Every earlier "override was tried" conclusion is
+in the same class of error.
+
+The successor of that test is deployed now, and it is the first real mesh-string experiment:
+
+    build.mesh_material = s_cavestruct_bricks_01
+
+chosen because the runtime capture shows the NEIGHBOURING caves quilts hashing `s_cavestruct_bricks_01`
+and `z_cavestruct_bricks_01_unwalkable_01..05` as this level loads - so that swatch is unquestionably
+registered in this level, whatever the registration mechanism is.  Bricks on our planks = the mesh
+string is the binding and the only remaining problem is getting OUR swatch registered.  Still magenta
+= the engine never reads our mesh block's material table, and the unit structure is the fault.
+
+INSTRUMENTATION (the thing that should have existed five attempts ago).  The engine already formats
+
+    "Failed looking up material: '%s' in material manager for mesh '%s' in unit '%s'"
+
+at 0x67037E and passes it to its own logger: `Engine.log("MeshObject", fmt, material, mesh, unit)` at
+RVA 0x4F9A60.  Nothing writes that to disk, which is why the answer has been invisible.  The loader now
+hooks that logger (`src/material_probe.cpp`):
+
+  * a NAKED log-and-jump detour - pushal / push fmt / push category / call helper / add esp,8 / popal /
+    jmp trampoline - so every register and the caller's entire stack are handed to the real function
+    untouched, and no calling convention has to be guessed (hooking the resolver would have needed
+    one: thiscall with 5 stack args, callee-cleans);
+  * formats with more than three specifiers are logged unrendered, so snprintf can never read past
+    the arguments the detour holds;
+  * every argument is IsBadReadPtr-checked and printable-checked before use (format arguments are
+    sometimes integers);
+  * capped at [MaterialProbe].MaxLines (400), silent otherwise, and it changes no engine behaviour.
+
+Next launch writes the engine's own verdict into binaries/modloader.log, beginning with
+"hooked Engine.log at 0x004F9A60".  Then the question "which material did it not find, for which mesh,
+in which unit" is answered by the game, not by inference.
+
+9H.94 THE LOG CHANNEL IS COMPILED OUT - AND HOOKING ITS STUB CRASHED THE GAME (MY BUG)
+
+The material failure message has never appeared in any log because the function it is passed to is
+NOT a logger in this build.  0x4F9A60 is one byte:
+
+    004f9a60:  c3        ret
+    004f9a61:  cc cc cc cc cc ...
+
+(its neighbour at 0x4F9A55 is a real function ending in ret/int3, so the address is a slot, not code).
+The release build compiled the `Engine.log("MeshObject", ...)` channel out, which is why five attempts
+of "read the log, it will name the material" were chasing something that does not exist.
+
+THE CRASH, and it was my hook.  src/material_probe.cpp assumed 0x4F9A60 was a varargs logger, so its
+detour read [esp+40] as a format string.  No caller pushes that argument to a stub (callers pass one
+or two), so the "format" was whatever happened to be on the stack, `ContainsMaterialWord` ran
+`_strnicmp` over it, and the process died inside msvcrt:
+
+    exception 0xC0000005 at 7ba178d1 (msvcrt)   access: read at 0000001F
+    frame #1 00746acc gauntlet.exe
+
+which is exactly a string function walking a garbage pointer.  The stack itself was left intact (the
+detour is pushal/popal + jmp), so the fault was the CONTENT we fed it, not the calling convention.
+
+REVERTED: binaries/dinput8.dll is the previous known-good build again (md5 6049a3d6df47017c03dfddbbfc6acb3a,
+backup dinput8.dll.bak-20261101-031226).
+
+GUARDS ADDED TO THE PROBE SO THIS CANNOT RECUR:
+  * a target whose first byte is 0xC3/0xCB/0xCC/0x90 (ret / int3 / nop) is REFUSED with a message
+    saying the channel is compiled out - a stub is not a function;
+  * the target's first 8 bytes must be readable before anything is hooked;
+  * the probe is now OFF BY DEFAULT ([MaterialProbe].Enabled=0): installing an unverified native hook
+    has to be a deliberate act, because the failure mode is this game crashing at startup.
+
+RULE TAKEN FROM THIS: an address found by following a call is not evidence that the callee is a
+function of the shape the call site implies.  Disassemble the TARGET before hooking it.
+
+9H.95 THE UNIT ALREADY ASKS FOR A NATIVE MATERIAL RESOURCE - AND THAT IS THE WHOLE ANSWER
+
+Byte-diffing our built unit against the native template it is spliced into (`0x6369abda98cf91a5`,
+blocks/d01_crypt/floors/cryptsmooth_floor_4c_4c), with the real region arithmetic:
+
+    template  1437 B   verts 9   stride 56  elems 109 B  indices 48 B  shapes 1  materials ['m_cryptsmooth_floor_01']
+    ours      2301 B   verts 24  stride 56  elems 109 B  indices 72 B  shapes 1  materials ['m_cryptsmooth_floor_01']
+    TRAILER: 670 bytes on both, BYTE-IDENTICAL (cmp clean)
+
+The unit trailer decodes as data records (9H.16.1) and says:
+
+    nav_grid_type_auto = 'floor'      material = 'm_cryptsmooth_floor_01'
+    footer (last 16 B)  = 0x04d8b35043c51085 = murmur64('blocks/d01_crypt/d01_crypt_swatch')
+
+which is a MATERIAL RESOURCE name hash from the corpus.  So a native crypt floor and OUR unit ask the
+engine for exactly the same material: same mesh-block string, same footer resource hash, same trailer
+record.  The native floor renders.  Ours falls back to the error material.
+
+The only remaining difference is WHICH PACKAGE the two units live in.  A native floor sits in the module
+package that also carries the material; our unit sits in `resource_packages/custom/custom_run`, whose
+bundle declares no dependency on `blocks/d01_crypt/d01_crypt_swatch`.  If material resources are resolved
+through the owning package's dependency set - which is what the Bitsquid package system does - then every
+material our unit names fails to load, no matter what it is named.  That is why five name schemes all
+produced the same magenta: the name was never the problem.
+
+THE TEST THIS PRODUCES (deployed): ship OUR material - remapped to the 2K wood maps - under the resource
+name the unit already asks for:
+
+    materials/wood  ->  blocks/d01_crypt/d01_crypt_swatch   (name_hash 0x04d8b35043c51085)
+    mesh_material   ->  m_cryptsmooth_floor_01              (the template's own swatch, restored)
+    trailer         ->  untouched, footer hash 0x04d8b35043c51085 (verified in the built unit)
+
+verified in the deployed bundle: the material resource carries that exact name_hash, its body is our
+remapped material, and it binds 0x93e7c4bb33a30d59 / 0x0ab685a2471f63b2 - our textures, both shipped.
+
+OUTCOMES: planks turn to WOOD -> the footer resource is the binding and a mod may shadow it (done).
+Planks turn to CRYPT STONE -> resolution works, our shadow lost to the game's copy, and the fix is
+precedence, not materials.  Still magenta -> a package cannot supply resources to its units at all, and
+the next target is the package dependency graph the loader injects.
+
+9H.96 RUNTIME PROBE ON THE RESOLVER ITSELF (the instrument that ends the guessing)
+
+This build still drew magenta with our material shipped at the exact name hash the unit footer
+references, so packaging and dependency explanations are dead too.  Static reading has now been exhausted:
+identical trailer, identical mesh-block string, resource present under the right hash.  The only thing
+left is what the resolver FINDS at runtime, so the loader hooks it directly.
+
+TARGET, VERIFIED BEFORE HOOKING (the 9H.94 lesson):
+
+    00670190:  83 ec 24        sub  esp,0x24          <- real code, no relative branches in the
+    00670193:  8b 54 24 2c     mov  0x2c(esp),edx         stolen bytes, so MinHook relocates cleanly
+
+WHAT IT READS: arg2 at [esp+8] is a context whose +0x2c is the UNIT (mesh count at +0x1dc, mesh array
+at +0x1e4, 16-byte entries, material string pointer at +8); arg3 at [esp+0xC] is the MANAGER (count at
++0x34, entries at +0x3c, 96 bytes each, u32 key at +0).  For each mesh it prints the material name, its
+thin hash (high 32 of Murmur64A, computed in the loader) and whether that key is in the manager:
+
+    lookup: unit 0x........  meshes 1  manager N entries  first key 0x........
+      mesh 0: 'm_cryptsmooth_floor_01'  thin 0x........  FOUND at entry 123 / NOT FOUND in the manager's N entries
+
+That single line decides between the two remaining worlds: the resolved-vs-not question for OUR unit and
+for a native prop in the SAME level, in the same session, against the same manager.
+
+SAFETY: naked pushal/popal log-and-jump (original gets an untouched machine state), stub guard (first
+byte ret/int3/nop refused), IsBadReadPtr on the ctx, the unit, the mesh array and the whole entry array,
+capped entry count, capped log lines, config [MaterialProbe] Enabled/ResolverRva/MaxLines.
+
+9H.98 THE UNITS WERE SPLICED INTO CRYPT TEMPLATES IN A CAVES LEVEL - THE MODULE MISMATCH
+
+The docs were right and the static analysis had missed the simplest difference of all.  Every unit
+this toolkit built was spliced into a CRYPT template while the level is a d01_caves quilt:
+
+    roles walkable + none -> 0x6369abda98cf91a5 = blocks/d01_crypt/floors/cryptsmooth_floor_4c_4c
+    role  collision       -> 0x432ffd51ba8d0fc3 = blocks/d01_crypt/pillars/crypt_pillar_01
+    level skeleton        -> modules/d01_caves/quilts/base/caves_quilt_straight__x_e_x_e__01_civilization
+
+the crypt template's own mesh string is `m_cryptsmooth_floor_01` and its footer binds
+`blocks/d01_crypt/d01_crypt_swatch` (0x04d8b35043c51085).  A CRYPT material is not resident while a
+CAVES level runs, so the resolver cannot find it and the renderer falls back to the error material -
+MAGENTA - whatever the unit is renamed to.  That is why five naming schemes changed nothing: the name
+was never the variable, the MODULE was.  CUSTOM_ASSET_LOADING_FINDINGS.md 10.2 says it plainly: "Pick a
+template whose material/shader matches your needs (its physics/collision come along for the ride)".
+
+The same file lists the caves units we already had locally, so the fix needed no new extraction:
+
+    blocks/d01_caves/floors/caverock_floor_4c_4c   0xea19fa9b9a9dc86a  1 mesh   1598 B  m_caverock_floor_01
+    blocks/d01_caves/pillars/cavestruct_pillar_01  0xf8d74c42991589b7  4 mesh 111217 B  m_cavestruct_pillar_01
+
+their footer binds `blocks/d01_caves/caverock_set` (0x07d5e903915d9771) - the material the NATIVE props in
+this very piece render with, so it is unquestionably resident in this level's context.
+
+FIX (deployed): build.templates now points walkable/none at the caves floor and collision at the caves
+pillar.  The splicer replicates our single mesh block to the template's mesh count, so a 4-mesh pillar
+template is safe for 1-mesh geometry (glb_to_template_unit.splice_into_template).  No custom material is
+shipped in this build - one variable only.
+
+VERIFIED IN THE DEPLOYED PAYLOAD:
+    shipped unit resources                15
+    binding blocks/d01_caves/caverock_set  15      <- every one
+    binding blocks/d01_crypt/...            0
+    occurrences of 0x04d8b35043c51085 in payload: 0
+    level: 171 records = 169 placements + 2 ours; 19 kinds; 16 kinds written with material_hash 0
+           (no override) so each unit's OWN caves material is what the engine should use
+
+OUTCOMES: planks render as CAVES ROCK -> module mismatch was the wall; the next build binds our own
+material (novel name + our 2K textures) and the planks become wood.  Still magenta -> the module is not
+the variable either, and the remaining suspect is the mesh block's author-derived material string.
+
+9H.99 THE MESH STRING WAS AN AUTHOR BLENDER NAME ALL ALONG - AND A REGISTERED ONE IS NOW WRITTEN
+
+The build's units carried the author's Blender material names VERBATIM in their mesh blocks:
+
+    units_custom_duckomp_room_plank.unit            '2K Medieval Metal 1'          <- spaces, a DCC label
+    units_custom_duckomp_room_standing_plank.unit   'm_caves_dragon_bones.001'     <- a .001 suffix
+    units_custom_duckomp_room_caves_water.unit      'm_caves_water_01'
+    units_custom_duckomp_room_caves_bone_01.unit    'm_caves_bone_01'
+
+FUN_00670190 hashes THAT string and binary-searches the material manager (9H.87), so a name the game
+never registered cannot resolve - and the renderer falls back to its error material, magenta.  The
+author's Blender labels are not game names, which is why every scheme that renamed the MATERIAL failed:
+the string in the mesh block was never touched.
+
+MEASURED against the loader's own runtime name capture (binaries/runtime_names.tsv, 538,895 hashed
+names) - the game hashes these every time it loads content:
+
+    m_caverock_floor_01        55 hits     <- registered
+    m_caverock_rock_01         55
+    m_cavestruct_pillar_01     55
+    m_planks                   86
+    m_caves_bone_01             2
+    caverock_set                0          <- the SET name is never hashed; the mesh strings are
+
+So the names to write are the mesh-block swatch names, not the material resource paths.  build_own_units
+accepts --material-name for exactly this (build_level_mod.py forwards build.mesh_material), and the
+build now sets:
+
+    build.mesh_material = 'm_caverock_floor_01'
+
+VERIFIED IN THE DEPLOYED PAYLOAD:
+    mesh string m_caverock_floor_01            15   (every shipped unit)
+    old author names '2K Medieval Metal 1'      0
+    old author name 'm_caves_dragon_bones.001'  0
+    footer blocks/d01_caves/caverock_set       15
+    footer blocks/d01_crypt/...                 0
+
+This is the first build where the mesh string AND the footer agree on names this module registers.
+If the planks still draw magenta with BOTH correct, then the mesh block's material table is not what
+the renderer reads for our spliced units and the next target is the unit's material table itself.
+
+9H.100 THE MATERIAL WAS A SET, AND THE FIRST ENTRY WAS THE WRONG SWATCH - NAMED SWATCH PATCH (2026-11-01)
+
+9H.99 wrote a registered mesh string (`m_caverock_floor_01`) and a footer both agreeing on
+`blocks/d01_caves/caverock_set`, and the next question was whether the RENDERER reads the mesh block's
+material table at all.  Working that out turned up a mechanical bug that invalidated every previous
+remap attempt against this material.
+
+THE MATERIAL IS A SET, NOT A MATERIAL.  9H.90 already showed that materials carry NO strings at all
+(`strings -n 4` over 07d5e903915d9771.material returns 6 garbage runs), so the swatch names are not in
+the blob.  What the blob DOES carry is 32 texture-slot records - one diffuse+normal pair per swatch
+(caverock_floor_01, caverock_wall, caverock_stalagmites_01, caverock_border_low, ...).  Decoded:
+
+    header   10 00 00 00 | 20 00 00 00 | shader 0x71f638b109397ef6 | 0 | 03 00 00 00
+             u32[0]=10  u32[4]=32 (tex_count)                   u64@8            u64@16  u32@24=3
+    records  NOT a uniform 16-byte stride.  find_entry_value()'s 24 + i*16 walk happens to land on
+             real records at some indices and on padding at others.
+
+THE FIRST diffuse_map IS STALAGMITES.  find_entry_value(blob, 0x3aa8b87e, 32) returns
+0x58513f2eb89487b3 at 0x130 - and the name index says that hash IS
+`blocks/d01_caves/caverock_stalagmites_01_diff`.  So every remap this pipeline ever built against
+caverock_set repainted the STALAGMITES swatch while the unit's mesh string selected the FLOOR swatch.
+That is a third, independent reason the planks never changed: the texture was replaced, but on a
+surface the mesh string does not name.
+
+THE FLOOR SWATCH IS NAMED BY ITS TEXTURE HASH.  The floor's diffuse is 0x412edb0f90963797
+(`blocks/d01_caves/caverock_floor_01_diff`) and its normal 0x8454bb6d5936f8ea
+(`blocks/d01_caves/caverock_floor_01_norm`).  Both appear TWICE in the set - 0x2f4/0x2f8 and
+0x6cc/0x6d0 for diffuse, 0x300/0x304 and 0x6d8/0x6dc for normal - so an 8-byte texture hash is the
+unambiguous handle and no model of the record layout is needed.
+
+CHANGE 1 - build_materials.py grew `patch_all()` and a `build.material_swatch` map.  When the map
+names a slot's current texture hash, every occurrence of it is rewritten; the positional
+find_entry_value()/patch_unique() path stays for single-swatch materials.  Verification moved from
+"read the entry at the recorded offset" to "is the new hash present", because in swatch mode the
+patched record is deliberately NOT the first thin-hash match.
+
+CHANGE 2 - build_level_mod.py's guard became swatch-aware.  Its old check read the FIRST thin-hash
+entry and demanded that entry's texture be shipped - which for caverock_set is the stalagmites
+texture and would have REFUSED a correct build.  In swatch mode it now proves instead that every
+texture the bundle ships is referenced by the material blob, which is what "its textures are in the
+package" actually means.
+
+CONFIGURATION SHIPPED (scripts/arena_mod/quilt_test_mod.json):
+
+    material_clone   scripts/Exports/extracted_materials/raw/07d5e903915d9771.material
+    material_name    blocks/d01_caves/caverock_set          <- the footer every unit already binds
+    material_no_remap false
+    material_swatch  {diffuse_map: 0x412edb0f90963797, normal_map: 0x8454bb6d5936f8ea}
+    resources      + {type: material, path: blocks/d01_caves/caverock_set,
+                      source: build/materials/wood_damaged_dark_mat.material}
+
+BUILD RESULT (EXIT=0, deployed and verified):
+    material : cloning 07d5e903915d9771.material (3616 bytes, tex_count 32)
+      diffuse_map 0x412edb0f90963797 -> 0x93e7c4bb33a30d59 @0x2f8,0x6d0
+      normal_map  0x8454bb6d5936f8ea -> 0x0ab685a2471f63b2 @0x304,0x6dc
+      wrote wood_damaged_dark_mat.material   changed bytes 32   hashes verified True
+    materials: blocks/d01_caves/caverock_set diffuse_map repainted swatch 0x412edb0f90963797
+    materials: blocks/d01_caves/caverock_set normal_map  repainted swatch 0x8454bb6d5936f8ea
+
+VERIFIED IN THE DEPLOYED BUNDLE (unpacked, 20 resources, 8,517,343 bytes):
+    blocks/d01_caves/caverock_set shipped       1   name_hash 0x07d5e903915d9771
+    binds custom/duckomp_room/wood_damaged_dark_diff 0x93e7c4bb33a30d59    present 2x (0x2f8, 0x6d0)
+    binds custom/duckomp_room/wood_damaged_dark_norm 0x0ab685a2471f63b2    present 2x (0x304, 0x6dc)
+    old floor diffuse 0x412edb0f90963797                0   (repainted)
+    old floor normal  0x8454bb6d5936f8ea                0   (repainted)
+    the stalagmites swatch 0x58513f2eb89487b3       still 1   (deliberately untouched)
+    every one of the 15 shipped units: mesh string `m_caverock_floor_01`, footer 0x07d5e903915d9771
+
+THE NAMING CONVENTION IS NOW PROVEN FROM THE CORPUS, which closes the open question in the 9H.9x set:
+a MATERIAL RESOURCE IS NAMED BY ITS FULL DIRECTORY PATH.  `blocks/d01_crypt/d01_crypt_swatch` hashes
+to 0x04d8b35043c51085, which is exactly the filename of its extracted blob
+(scripts/Exports/extracted_materials/raw/04d8b35043c51085.material).  murmur64(name) = the resource's
+name_hash = the extracted file's name.  No `materials/...` prefix, no extension, no internal name:
+materials are keyed by path alone and carry no strings of their own.
+
+AND `m_caverock_floor_01` IS NOT A RESOURCE NAME.  Its murmur64 is 0x8861f6e132b02d83 and that hash
+appears NOWHERE in the 20,000-resource corpus (04_bundle_resources.csv) nor in the 1,976 unresolved
+name hashes.  So the mesh string cannot be resolving as a resource name; it is a SWATCH name resolved
+by the engine's own runtime table, which a mod cannot extend - which is why the fix had to be to
+repaint a swatch inside a resource the engine already resolves rather than to add a new material.
+
+OUTCOMES: planks draw WOOD -> the footer binding resolves and the swatch repaint is the mechanism;
+the piece is finished and the remaining work is only to let the author's per-instance materials pick
+which swatch each plank wears.  Planks draw native CAVES ROCK -> the game's own caverock_set won the
+precedence fight against our copy and the fix is bundle precedence, not materials.  Still magenta ->
+the engine does not resolve a material resource from a mod package at all for these units, and the
+next target is the package dependency graph the loader injects (9H.95's open question).
+
+NOTE ON THE 9H.99 MESH STRING.  9H.98 had already shown planks rendering as CAVES ROCK with the
+AUTHOR's Blender labels ('2K Medieval Metal 1', 'm_caves_dragon_bones.001') still in the mesh blocks,
+so the mesh string is NOT what bound there - the footer was.  9H.99's change to `m_caverock_floor_01`
+is therefore cosmetic for binding purposes and correct only in that it stops the units naming strings
+the module never registered.  That is why this build repaints the FOOTER's material.
+
+9H.101 THE DDS HEADER WAS NOT NVIDIA-COMPATIBLE - AND THAT IS WHY SHADOWING DREW MAGENTA (2026-11-01)
+
+The A/B that finally localised the fault was already in the record and had been misread.  Three builds,
+one variable each:
+
+    9H.98   NO custom material, NO texture override   ->  planks drew NATIVE CAVES ROCK   (rendered)
+    9H.100  custom material shadowing caverock_set    ->  magenta
+    9H.101  NO custom material, TEXTURE override      ->  magenta
+
+The first and third differ in ONE thing: our DDS files sitting at the native texture hashes.  So the
+material path is not the fault and the unit structure is not the fault - the TEXTURE is.  The engine
+accepts the material, resolves the swatch, and then fails to bind OUR texture, so the renderer draws
+its error material.  That is a texture problem wearing a material problem's clothes.
+
+WHAT WAS WRONG.  Byte-comparing our two maps against the two natives they shadow (bundle
+07cdebae91f29fae, blocks/d01_caves/caverock_floor_01_diff 0x412edb0f90963797 and
+..._norm 0x8454bb6d5936f8ea) in the first 128 bytes of the DDS header:
+
+    field                     native diff   native norm   ours diff   ours norm
+    magic 'DDS '               ok            ok            ok          ok
+    dwSize 124                 ok            ok            ok          ok
+    dwFlags 0x000A1007         ok            ok            ok          ok
+    height/width               1024/1024     1024/1024     2048/2048   2048/2048   (fine)
+    pitch/linear size          ok            ok            ok          ok
+    mip count                  11            11            12          12          (fine)
+    0x3c reserved               'UVER'        'UVER'        ZEROS       ZEROS       <- MISSING
+    0x44 reserved               'NVTT'        'NVTT'        ZEROS       ZEROS       <- MISSING
+    0x48 reserved               00 01 02 00   00 01 02 00   00000000    00000000    <- MISSING
+    0x50 pf.dwFlags            0x00000004    0x80000004    0x00000004  0x00000004  <- MISSING BIT
+    0x54 pf.dwFourCC            'DXT1'        'ATI2'        ok          ok
+    0x58 pf.dwRGBBitCount      0              'A2XY'        0           ZEROS       <- MISSING
+    0x6c ddspf.dwCaps           0x00401008    ok            ok          ok
+
+Every native texture in this game was written by NVIDIA Texture Tools, and its header says so in the
+reserved block ('UVER' at 0x3c, 'NVTT' at 0x44, version 00 01 02 00 at 0x48).  Two more fields matter:
+
+  * pf.dwFlags must be 0x80000004 for a NORMAL MAP (DDPF_FOURCC | 0x80000000).  The 0x80000000 bit is
+    not in the DDS spec; it is the convention that marks tangent-space data so the loader hands it to
+    the shader as linear values instead of sRGB colour.  texture_tools.py wrote a flat 0x4 for EVERY
+    format, so every normal map this toolkit ever produced was declared as colour data.
+  * pf.dwRGBBitCount carries the 4-byte code 'A2XY' for two-channel BC5/ATI2 maps (0 for DXT1).  The
+    loader uses it to decide the map is two-channel normal data rather than a colour texture.
+
+A texture the loader cannot classify is a texture whose material cannot bind, and the renderer's
+fallback for an unbound material is the error material - magenta.  That single sentence explains every
+failed build in the 9H.9x set without needing a single new engine theory: the material always resolved,
+the swatch was always found, and the TEXTURE was always malformed.
+
+NOTE ON WHY 9H.100 DID NOT SHOW IT.  9H.100 shipped a MATERIAL (a patched caverock_set clone) and the
+material itself went magenta before the texture was ever consulted, so the texture never got a chance to
+fail.  Removing the material (this build) exposed the texture as the real variable.
+
+FIX 1 - scripts/resource_tools/texture_tools.py now writes the native header.  png_to_dds() emits:
+
+    'UVER' at 0x3c, 'NVTT' at 0x44, 0x00020100 at 0x48, always
+    pf.dwFlags = 0x80000004 and 'A2XY' at 0x58 when the format is ATI2/BC5, 0x4 and 0 otherwise
+
+the DDPF_NORMAL bit and the BC5 marker are what make the normal slot bindable.  The encoder is the
+place for this, not a post-processing patch, because every future texture goes through it.
+
+FIX 2 - the two shipped maps were repaired in place so this build could be tested without waiting for a
+re-encode: both headers now carry 'UVER'/'NVTT'/0x00020100, and the normal map also carries
+pf.dwFlags 0x80000004 and 'A2XY'.
+
+CONFIGURATION SHIPPED (scripts/arena_mod/quilt_test_mod.json): NO custom material at all.  The build
+now SHADOWS the two native textures the resident caverock_set already binds:
+
+    texture  blocks/d01_caves/caverock_floor_01_diff  <- build/textures/wood_damaged_dark_diff.dds
+    texture  blocks/d01_caves/caverock_floor_01_norm  <- build/textures/wood_damaged_dark_norm.dds
+
+no `type: material` resource, no material_clone, no material_swatch.  mod_bundle_builder.py documents
+this as the supported override ("use the game's EXACT resource path ... your texture overrides the
+game's globally"), so nothing new is being invented - only the header had to be right for it to work.
+
+VERIFIED IN THE DEPLOYED BUNDLE (unpacked, 19 resources: package 1, unit 15, texture 2, level 1):
+
+    texture 0x412edb0f90963797  2048x2048  mips 12  DXT1  pf_flags 0x00000004  UVER/NVTT  0x58 zeros
+    texture 0x8454bb6d5936f8ea  2048x2048  mips 12  ATI2  pf_flags 0x80000004  UVER/NVTT  0x58 'A2XY'
+    material resources shipped                       0
+    0x04d8b35043c51085 (crypt material) in payload    0
+    units binding m_caverock_floor_01 + footer 0x07d5e903915d9771   15 of 15
+
+OUTCOMES: planks draw WOOD -> the DDS header was the whole fault; the material path needs no work and
+the piece is finished.  Planks draw NATIVE CAVES ROCK -> the engine ignores texture overrides at native
+hashes for a package's own units, and the next target is how the loader registers a shadowed texture. 
+Still magenta -> the engine rejects these maps for a reason the header does not explain (size,
+compression, or stream layout), and the next target is a texture the game itself writes at 2048.
+
+9H.102 THE RESOLVER HOOK IS NOT VIABLE, AND A TEXTURE SHADOW IS WHAT TURNS THE PIECE MAGENTA (2026-11-01)
+
+Two results from the same session, both measured rather than inferred.
+
+1. THE MATERIAL PROBE CRASHED THE GAME AT STARTUP - AND IT IS NOT THE DETOUR.
+
+The probe build (loader with src/material_probe.cpp compiled in, [MaterialProbe] Enabled=1,
+ResolverRva=0x270190) reached "resolver probe live at 0x00670190" and then the process died.
+The crash trace holds THREE dumps and the obvious one is a decoy:
+
+    dump 1  exception 0xE06D7363 at 7bc0b53f   C++ throw raised from LightFX.dll
+            #1 MSVCR100  #2 LightFX+0x1E60  #3 LightFX+0x1D71  #4 LightFX+0x1053  #5 gauntlet+0x14AD04
+
+0xE06D7363 is a first-chance MSVC C++ exception. The game raises these routinely and handles them;
+this dump is noise, which is why 9H.94's "second crash raised a C++ exception in the LightFX path"
+was never the real fault either.
+
+    dump 2  exception 0xC0000005 at 00c500c4   (EIP = 0x00C500C4)
+    dump 3  exception 0xC0000005 at 00c500c4   identical
+            #0  00c500c4              <- EIP outside gauntlet.exe (image is 0x473000, this is 0x8500C4 past base)
+            #1  7ba2af3d  DINPUT8.dll +0x5AF3D
+            #2  7bac18a9  DINPUT8.dll +0xF18A9
+            #3  7b9ea7d3  DINPUT8.dll +0x275E1
+
+THE FAULT IS INSIDE OUR LOADER, executing at a garbage address. The detour itself is CORRECT -
+disassembled out of build/CMakeFiles/dinput8.dir/src/material_probe.cpp.obj:
+
+    0:  60                 pusha
+    1:  ff 74 24 2c        push 0x2c(%esp)      ; manager  (arg3)
+    5:  ff 74 24 2c        push 0x2c(%esp)      ; ctx      (arg2, offset shifts with the push)
+    9:  e8 52 00 00 00     call _MaterialProbeResolver
+    e:  83 c4 08           add  $0x8,%esp
+    11: 61                 popa
+    12: ff 25 ........     jmp  *g_materialProbeTrampoline
+
+naked IS honoured (no prologue, no epilogue), the argument offsets are right, the stack is balanced.
+So the fault is not our assembly: it is the trampoline.  MinHook had to relocate the first >=5 bytes
+of a function that begins `83 ec 24` (a 3-byte instruction), and execution ends up at 0x00C500C4.
+MINHOOK COULD NOT BUILD A WORKING TRAMPOLINE FOR FUN_00670190 IN THIS BUILD.  There is no evidence
+that the resolver was ever entered: not one "lookup: unit ..." line was written before the death.
+
+RULE TAKEN FROM THIS (extends 9H.94): an address that is real code is not sufficient. The hooking
+library must also be able to relocate its first instructions. Verify the trampoline, not just the stub.
+
+STATUS: settings\loader.conf [MaterialProbe] Enabled=0, binaries\dinput8.dll restored to the known-good
+6049a3d6df47017c03dfddbbfc6acb3a (backup dinput8.dll.bak-preprobe-20261101-172956). The probe build is
+kept as dinput8.dll.probe-crash-* for forensics; do NOT redeploy it without fixing the trampoline.
+
+2. THE ENGINE RESOLVES TEXTURES AND MATERIALS BY HASH ONLY - NO NAME LOOKUP EXISTS.
+
+The loader's name->hash hook (RVA 0x406210, MurmurHash64A core) captures EVERY string the running
+game hashes. In a full session's runtime_names.tsv (20 MB, the run that drew the magenta piece):
+
+    hash  m_caverock_floor_01          59      <- swatch names ARE hashed (FUN_00670190 per mesh)
+    hash  blocks/...                    0      <- NOT ONE resource path, ever
+    hash  caverock_set                  0
+    hash  caverock_floor_01_diff        0
+    hash  caverock_floor_01_norm        0
+
+So a material resource name and a texture resource name are NEVER handed to the hasher. They are
+reached by numeric hash that is already baked into other resources (the material blob's texture slots,
+the unit footer's u64). There is therefore no name-based override to exploit: writing a texture under
+a native name contributes a second resource with a duplicate name hash, nothing more.
+
+3. WHAT THAT MEANS FOR THE SHADOW BUILD (the one that drew magenta).
+
+    9H.98   no material, NO texture resource      -> planks drew NATIVE CAVES ROCK   (rendered)
+    9H.101  no material, 2 texture SHADOWS        -> magenta
+
+same units, same footer (0x07d5e903915d9771), same swatch (m_caverock_floor_01), same 171 placements;
+the only difference is two extra texture resources carrying the native floor hashes. The resident
+caverock_set resolves its floor slot by hash, finds TWO candidates, and the material fails to bind -
+the renderer draws its error material. The DDS header work in 9H.101 was still correct and is kept
+(texture_tools.py now writes the NVIDIA-native header), but it was not the cause of this build's
+magenta and could not have been: the texture is never reached.
+
+CONFIGURATION NOW DEPLOYED (back to the known-good shape, 17 resources):
+
+    package 1 | unit 15 | level 1 | texture 0 | material 0
+    level 0xf8e2e1d911119fa1  171 placements
+    15 of 15 units bind m_caverock_floor_01 + footer 0x07d5e903915d9771
+
+the two texture entries are kept in quilt_test_mod.json as `disabled_texture` so the exact resource
+shape is on record; mod_bundle_builder skips unknown types with a warning, so nothing ships.
+
+OUTCOMES: planks draw CAVES ROCK -> the piece is back to a rendering state and the next step is a
+SELF-CONTAINED material (every texture slot in the blob repointed at textures this package ships,
+under this package's own unique names, bound through the unit footer) - the only shape that needs
+neither a shadow nor a cross-package reference. Planks magenta at 17 resources -> the regression is
+not the texture override and the remaining suspect is the package resource's dependency list, which
+this builder emits as 0 for every entry while every shipped package declares 2-7.
+
+9H.103 THE CRANE RECIPE, REPLICATED - NOVEL HASHES ARE THE WHOLE POINT (2026-11-01)
+
+CUSTOM_ASSET_LOADING_FINDINGS.md section 10 is the one place in this project that records a custom
+unit + custom texture + custom material actually loading and rendering in game (2026-07-05). Its
+binding chain is three murmur64 hashes over NOVEL paths, and all three were re-verified against the
+shipped crane artifacts before being copied:
+
+    unit footer u64        0xda9a7e147dbaa1e0 = murmur64('materials/m_crane_custom')      MATCHES docs
+    material texture slot  0x9fcb18ccc16a2347 = murmur64('custom/crane_test/crane_diff')  MATCHES docs
+    unit resource          0x825f664e8e6c7eb8 = murmur64('units/custom/crane_test/crane') MATCHES docs
+
+and the material itself is 460 bytes - a byte-clone of ham_plate's own material, shader
+0xcf752a73093fc934 at offset 8, with its texture slots repointed. NOT a 32-swatch set like the
+caverock_set this project kept trying to clone.
+
+SECTION 10.6 IS THE SENTENCE THAT EXPLAINS EVERY FAILED BUILD IN 9H.91-9H.102:
+
+    "The great confound: overriding a NATIVE hash 'works' because the engine reuses the
+     already-resident boot copy - your bytes never go through bring-in.  So byte-level format
+     bugs stayed invisible until a truly novel resource forced a real bring-in.  (Also why the
+     magenta ham override 'onlined but didn't change appearance'.)"
+
+Every attempt in this session shipped a resource at a NATIVE hash - `blocks/d01_caves/caverock_set`
+(9H.100) and `blocks/d01_caves/caverock_floor_01_diff/_norm` (9H.101). The engine answered all of
+them from its already-resident boot copy, so the mod's bytes were never brought in and never had a
+chance to appear. That is why the appearance never changed no matter how correct the blob or the
+DDS header became, and it is why "still magenta" survived every fix that was applied to the bytes.
+
+The name-hook evidence in 9H.102 is the same fact from the other side: runtime_names.tsv holds ZERO
+`blocks/...` strings, because a resource is reached only by a hash that some OTHER resource already
+carries. Nothing in this engine resolves a resource by name at runtime.
+
+WHAT THIS BUILD DOES (scripts/arena_mod/quilt_test_mod.json):
+
+    textures   custom/duckomp_room/wood_damaged_dark_diff  0x93e7c4bb33a30d59
+               custom/duckomp_room/wood_damaged_dark_norm  0x0ab685a2471f63b2
+    material   materials/duckomp_wood                     0xa7303f91a211e285
+               460 B, source build/materials/wood_from_crane_src.material
+    footer     every unit [-16:-8] = 0xa7303f91a211e285
+
+`wood_from_crane_src.material` is the crane's working 460-byte material with ALL FIVE texture slots
+repointed at the wood maps - slots at 0x8c / 0x98 / 0x114 / 0x120 -> diffuse, 0x12c -> normal, so the
+material references nothing this package does not ship (verified: 0 foreign refs).
+
+TWO BUILD-SCRIPT DEFECTS FOUND AND FIXED WHILE WIRING THIS UP:
+
+  1. `unit_materials` LOOKED UP BY EXACT PATH AND MISSED EVERY GENERATED UNIT.  dev-unit expansion
+     makes instances (`Plank.002`, `..._node1449`) whose path no static `resources` entry lists, so a
+     per-path map bound only 4 of 15 units and the other 11 kept the template's native material -
+     which would have drawn caves rock beside wooden neighbours.  build_level_mod.py now accepts
+     `unit_materials['*']` as a fallback (native units cannot be caught by it: they have no template
+     and `continue` before the bind).
+  2. `--bind-material` STILL MISSED THEM, so build_level_mod.py grew a `build.footer_material`
+     post-pass that stamps the u64 at [-16:-8] on EVERY unit in the build directory after the unit
+     stage.  An 8-byte overwrite inside a 32-byte footer cannot change a unit's length, and it runs
+     only over files build_own_units.py just wrote - never over a template.  This build stamped 235.
+
+VERIFIED IN THE DEPLOYED BUNDLE (unpacked, 20 resources):
+
+    package 1 | unit 15 | texture 2 | material 1 | level 1
+    material  0xa7303f91a211e285  460 B  references wood diffuse x4, wood normal x1
+    units     15, footer == 0xa7303f91a211e285 : 15 of 15
+    texture   0x93e7c4bb33a30d59  2048x2048 12 mips DXT1 pf 0x00000004  UVER/NVTT
+    texture   0x0ab685a2471f63b2  2048x2048 12 mips ATI2 pf 0x80000004  UVER/NVTT  'A2XY'
+    level     0xf8e2e1d911119fa1  171 placements
+
+FIRST BUILD IN THIS SET WHERE NOTHING IS SHADOWED: no native hash appears anywhere in the material,
+the textures, the footer or the resource names, so every byte has to go through a real bring-in.
+
+OUTCOMES: planks draw WOOD -> the crane recipe is the answer and the piece is finished; the remaining
+work is per-instance materials (one novel material per swatch, bound per unit) so each plank can wear
+a different surface.  Planks draw CAVES ROCK -> the footer hash is being resolved but not honoured for
+units spliced into a native template, and the next target is the crane's own unit trailer shape
+(`01 00 00 00 | len | "materials/..."` string footer) versus the u64 footer our caves template keeps.
+Planks magenta -> the package did not online (section 10.4: a package onlines only when EVERY
+resource completes) or the ham_plate shader 0xcf752a73093fc934 is not resident in a d01_caves level.
+
+9H.104 THE MATERIAL FORMAT, DECODED - AND THE UNSHIPPED TEXTURE SLOT THAT BROKE THE PACKAGE
+
+The instruction was to stop guessing and decode. Done. 1,657 extracted materials were parsed
+structurally (1,644 carry `version = 10`; sizes 40 .. 10,408 B; texture-slot counts 1 .. 332; 634
+distinct shaders), and the layout is the same in a 220-byte native prop material and a 460-byte clone:
+
+    HEADER
+      0x00  u32  version             always 10 in shipped data
+      0x04  u32  texture-slot count
+      0x08  u64  shader hash
+      0x10  u64  0
+      0x18  ...  parameter chunks
+
+    PARAMETER CHUNK (repeats)
+      u32 tag, then a small fixed payload.  Tags seen in both files:
+        0x46f80ade  followed by two small counts (e.g. 3, 2)
+        0xe9829ee9  0x3c5d88bc (+u32 count)  0x1b8643b0 (+u32 count)
+        0xd874c0f5  0x7a5b9c99  0x3b9025e8  0x3586b6c1 ...
+
+    TEXTURE TABLE  (the part that matters for binding)
+      u32 N, then N x { u32 slot_thin, u64 texture_hash }
+
+Slot ids are the thin hashes of the slot name, and the ones that appear here are:
+
+    0x3aa8b87e  diffuse_map     0xf5c97d31  normal_map
+    0x9a0276b0  0xa3e48458  0x50968221       (three further slots the shader samples)
+
+A material may hold MORE THAN ONE texture table - one per shading pass. The crane's 460-byte material
+has two, both with three slots:
+
+    table @0x084 : 0x3aa8b87e -> ...   0x9a0276b0 -> ...   0x50968221 -> ...
+    table @0x10c : 0x3aa8b87e -> ...   0xa3e48458 -> ...   0xf5c97d31 -> ...
+
+THE BUG THIS DECODE EXPOSED.  The previous build repointed texture slots by GUESSED OFFSETS
+(0x8c, 0x98, 0x114, 0x120, 0x12c). There are SIX slots, not five, and the one at 0x0a0 - slot
+0x50968221 in the FIRST table - was missed, so the shipped material still pointed it at
+`0x2016fb7afdf84214`, a texture no package of ours contains:
+
+    table 0x084  +0x0a0  slot 0x50968221  tex 0x2016fb7afdf84214   <- NOT SHIPPED
+
+That is the whole failure. Per CUSTOM_ASSET_LOADING_FINDINGS 10.4 a package onlines only when EVERY
+resource in its blob completes; a material whose slot names a texture nobody loaded never completes,
+the package never comes online, and every material resolved through it - including the piece's NATIVE
+props, which is why the DRAGON JAWS went magenta as well - falls back to the error material. The
+dragon jaws were never a separate fault: they were collateral from an incomplete package.
+
+WHY OFFSET-GUESSING KEPT FAILING.  `find_entry_value()` returns the FIRST entry whose thin hash
+matches, and `patch_all()` rewrites every occurrence of one hash - neither can express "slot A in
+table 1 and slot B in table 2 get different textures". The tables must be walked by STRUCTURE:
+read N, then N x {slot, tex}. That is now how the repoint is done, and it is the method to keep.
+
+FIX APPLIED.  `build/materials/wood_from_crane_src.material` was rebuilt by walking both tables and
+repointing all six slots - 0x3aa8b87e -> wood diffuse, 0xf5c97d31 -> wood normal, the other three ->
+wood diffuse (a texture the package ships, so nothing can dangle). Verified in the DEPLOYED bundle:
+
+    material 0xa7303f91a211e285  460 B
+       table0x084 +0x088 slot 0x3aa8b87e tex 0x93e7c4bb33a30d59 DIFF
+       table0x084 +0x094 slot 0x9a0276b0 tex 0x93e7c4bb33a30d59 DIFF
+       table0x084 +0x0a0 slot 0x50968221 tex 0x93e7c4bb33a30d59 DIFF      <- the slot that was dangling
+       table0x10c +0x110 slot 0x3aa8b87e tex 0x93e7c4bb33a30d59 DIFF
+       table0x10c +0x11c slot 0xa3e48458 tex 0x93e7c4bb33a30d59 DIFF
+       table0x10c +0x128 slot 0xf5c97d31 tex 0x0ab685a2471f63b2 NORM
+    FOREIGN TEXTURE REFS: 0
+    20 resources: package 1 | unit 15 | texture 2 | material 1 | level 1
+    units 15, footer == 0xa7303f91a211e285 : 15 of 15
+
+OUTCOMES: planks draw WOOD and the dragon jaws render normally -> the dangling slot was the whole
+fault; keep the structural table walk and give each swatch its own novel material.  Planks magenta
+but the jaws FINE -> the package onlines and the material is reached, so the remaining suspect is the
+ham_plate shader 0xcf752a73093fc934 not being resident in a d01_caves level; the fix is to clone a
+material whose shader the caves module already uses instead of ham_plate's.  Everything magenta ->
+the package still does not online, and the next step is to log every resource's completion state.
+
+9H.105 ENGINE DECODE: NATIVE PACKAGE ENTRIES ALWAYS DECLARE DEPENDENCIES; OURS DECLARE NONE
+
+Decoded the `.package` resource straight out of the shipped caves bundle (9e13b2414b41b842,
+22,872,064 B unpacked) by locating each material's name hash and reading the entry that owns it
+(`{u64 type, u64 name, u32 depCount, u32 deps[depCount]}`):
+
+    caverock_set  material  depCount 3  deps [0x7a5745f5, 0xa4225d60, 0xea19fa9b]
+    caverock_set  material  depCount 3  deps [0x6b1fea56, 0x4c6362eb, 0x2d1d44b8]
+    caverock_set  material  depCount 3  deps [0xb137883f, 0x99fc9023, 0xb0c8b402]
+    caverock_set  material  depCount 2  deps [0xe614e0c7, 0x611ab394]
+    caverock_set  material  depCount 3  deps [0x9cfc45f0, 0x314594df, 0xb0c8b402]
+    caverock_set  material  depCount 3  deps [0xae2600d2, 0xebf27d9a, 0x6107028c]
+    caves_dragon_bones material depCount 4 deps [0x6b1fea56, 0x092a5083, 0x32e5676b, 0x0cb2bc19]
+    caves_dragon_bones material depCount 3 deps [0x0425fae1, 0xf68836b4, 0x0cb2bc19]
+
+Three things are now measured, not inferred:
+
+  1. A shipped material entry NEVER has dependencyCount 0. Across the corpus the distribution is
+     2:9537  3:7360  4:4406  5:736  6:60  7:3 - the minimum observed is 2.  Our builder emits 0 for
+     every entry (mod_bundle_builder._build_package_resource: "emit none rather than a broken one"),
+     so our package is the only one in the process whose resources declare nothing.
+  2. `0x6b1fea56` appears in all 1,629 entries of that package - a package-wide prerequisite
+     (unresolved in the hash db), present in both a material and a bones entry.
+  3. A material's deps include the resources that USE it: `0xea19fa9b` is the high 32 bits of
+     `blocks/d01_caves/floors/caverock_floor_4c_4c` = 0xea19fa9b9a9dc86a, the caves floor unit.
+     So the list is a real dependency graph, not decoration.
+
+WHY THIS MATTERS FOR THE MAGENTA.  CUSTOM_ASSET_LOADING_FINDINGS 10.4: "A package onlines only when
+EVERY resource in its blob completes."  If completion is driven by this list, a material with no
+declared dependencies is never ordered after its shader, never completes, and the package never
+comes online - which makes every material resolved through that level context fall back to the error
+material, NATIVE PROPS INCLUDED.  That is exactly the observed signature: planks AND dragon jaws
+magenta together, on every build that shipped a material or a texture.
+
+NOT YET ACTED ON, DELIBERATELY.  Emitting dependencies is dangerous: mod_bundle_builder's own history
+records that a wrong dep (0x00000000) makes the package load STALL FOREVER, because the engine waits
+for a dependency that can never arrive.  Guessing dep values would trade magenta for a hang.  The safe
+order is: (a) ship the caves-shader clone below and see whether a shader-resident material onlines on
+its own; (b) only if it still does not, emit deps by copying the exact triple a shipped material in
+the SAME module declares (for a material in d01_caves that is [0x7a5745f5, 0xa4225d60, <unit hi32>]
+shape), never an invented value.
+
+BUILD NOW DEPLOYED (17:55:03, 20 resources) - the crane chain with a CAVES-RESIDENT shader:
+
+    material 0xa7303f91a211e285  220 B  shader 0x708cf770093fc934  tex_count 2
+      +0x088 slot 0x3aa8b87e -> 0x93e7c4bb33a30d59  wood diffuse
+      +0x094 slot 0xf5c97d31 -> 0x0ab685a2471f63b2  wood normal
+    FOREIGN TEXTURE REFS: 0
+    units 15, footer == 0xa7303f91a211e285 : 15
+    textures 2 (novel names, native header: UVER/NVTT, DDPF_NORMAL + A2XY on the normal)
+    level 0xf8e2e1d911119fa1  171 placements
+
+This is the first build where every link is a resource the engine demonstrably loads in THIS module:
+the shader is the one the piece's own dragon jaws render with, the two texture slots are the only two
+slots that exist, and no native hash is referenced or shadowed anywhere.
+
+OUTCOMES: wood -> done.  Still magenta (planks and jaws) -> the package dependency list is the fault,
+and the next change is to emit the shipped triple for our material/unit/texture entries and re-test.
+Planks magenta but jaws fine -> the package onlines and the material is reached; the remaining suspect
+is the 2048x2048 texture bring-in (the crane's working texture was 256x256) and the test is a 512x512
+version of the same wood map.
+
+9H.106 THE RESOLVER KEY IS REGISTERED BY THE MATERIAL ITSELF - THAT IS THE BINDING (2026-11-01)
+
+The observed result (planks magenta, jaws FINE) proved the package onlines and the shared material
+context is healthy, so neither packaging nor the texture bring-in could be the fault. What was left
+was the one thing never decoded: WHICH KEY A MATERIAL REGISTERS in the manager that FUN_00670190
+binary-searches.
+
+It is inside the material blob, and every shipped material carries the thin hash of its own swatch
+name in a parameter chunk:
+
+    caves_dragon_bones (the Jaws, render here)   220 B   thin('m_caves_dragon_bones') = 0x7e367da6 at 0x074
+    caverock_set       (native caves floors)    3616 B   thin('m_caverock_floor_01')  = 0x8861f6e1 at 0x6b8
+
+and the units that draw with those materials carry exactly those strings in their mesh block:
+
+    unit 0xcb2bc19c55bab9d.unit   mesh string 'm_caves_dragon_bones'   thin 0x7e367da6   <- the jaws
+    unit 0xea19fa9b9a9dc86a.unit   mesh string 'm_caverock_floor_01'    thin 0x8861f6e1   <- caves floor
+
+So the chain is one closed loop entirely inside the data, with no name lookup anywhere:
+
+    unit mesh-block string -> thin hash -> the material that registers that same thin -> its texture slots
+
+THE BUG.  Every build in 9H.99-9H.105 put `m_caverock_floor_01` in the mesh block while shipping a
+material that registers something else. 9H.105 shipped a clone of caves_dragon_bones, which registers
+0x7e367da6; the units asked for 0x8861f6e1; nothing in the manager answered; magenta - while the jaws
+kept working because their own material registers their own string. The lookup was never about
+materials being wrong or textures being wrong: the unit and the material were naming different keys.
+
+FIX.  A NOVEL swatch name so the key collides with nothing (9H.102 section 10.6 again - a native hash
+would be answered by the resident boot copy):
+
+    thin('m_duckomp_wood') = 0xc8957b79, written into the material at 0x074 (its single occurrence),
+    and `build.mesh_material = m_duckomp_wood` so build_own_units puts that string in every mesh block.
+
+VERIFIED IN THE DEPLOYED BUNDLE (18:07:09, 20 resources):
+
+    material 0xa7303f91a211e285  220 B  shader 0x708cf770093fc934  key@0x74 0xc8957b79  OK
+      +0x088 slot 0x3aa8b87e -> 0x93e7c4bb33a30d59  wood diffuse
+      +0x094 slot 0xf5c97d31 -> 0x0ab685a2471f63b2  wood normal
+    units 15:  mesh string 'm_duckomp_wood' 15/15, old 'm_caverock_floor_01' 0/15,
+               footer -> 0xa7303f91a211e285 15/15
+    textures 2 (novel names, native DDS header)
+    level 0xf8e2e1d911119fa1  171 placements
+
+ALSO MEASURED, AND IT KILLED A SUSPICION RATHER THAN CONFIRMING ONE: 2,593 shipped textures were
+surveyed and 2,048x2,048 is NOT unusual - the game ships 25 of them, plus a 1920x5060 and a 5060x5060.
+The crane's 256x256 was not the reason it worked, and texture size was never our fault. Sizes seen in
+DXT1 1214 / DXT5 1057 / ATI2 219 / DXT3 72.
+
+OUTCOMES: planks draw WOOD -> the loop in this entry is the whole material system and the piece is
+finished; the follow-up is one novel swatch name per material if different planks need different
+surfaces.  Still magenta -> the mesh-string write is not reaching the mesh block the engine reads for
+a template-spliced unit, and the next step is to byte-verify offset-by-offset against the pristine
+caves floor unit that the template came from.
+
+9H.106.1 CONFIRMED IN GAME - THE CUSTOM WOOD RENDERS (2026-11-01, author-observed)
+
+MEASURED IN GAME, not predicted: the custom wood planks render on the quilt-piece units. This is the
+first build in the 9H.9x set where a custom asset was seen drawing with the author's own maps.
+
+WHAT WAS ACTUALLY SHIPPED (deployed 18:07:09, bundle d2d7af3d217320a8, 20 resources):
+
+    unit      mesh-block string  'm_duckomp_wood'          thin 0xc8957b79
+    material  materials/duckomp_wood   0xa7303f91a211e285  220 B
+                shader 0x708cf770093fc934   <- caves_dragon_bones' shader, resident in d01_caves
+                key @0x74 = 0xc8957b79      <- the SAME thin the units name
+                slot 0x3aa8b87e -> 0x93e7c4bb33a30d59  wood diffuse DXT1 2048x2048 12 mip
+                slot 0xf5c97d31 -> 0x0ab685a2471f63b2  wood normal  ATI2 2048x2048 12 mip
+    footer    every unit [-16:-8] = 0xa7303f91a211e285
+    level     0xf8e2e1d911119fa1   171 placements
+
+THE WORKING RECIPE, FOR THE RECORD (all four parts are required):
+
+  1. NOVEL HASHES EVERYWHERE.  Unit path, material path, texture paths, and the swatch name are all
+     names the game does not already have.  Anything at a native hash is answered by the resident boot
+     copy and your bytes never go through bring-in (CUSTOM_ASSET_LOADING_FINDINGS 10.6).
+  2. THE MATERIAL MUST REGISTER THE UNIT'S SWATCH NAME.  The material blob carries thin(swatch name)
+     in a parameter chunk; the unit's mesh block carries the same string. That thin is the key
+     FUN_00670190 looks up. Different keys on the two sides = magenta, which is what every build from
+     9H.99 to 9H.105 did.
+  3. THE MATERIAL'S SHADER MUST BE RESIDENT IN THE MODULE.  Use a material cloned from a prop the
+     level already renders (here caves_dragon_bones, shader 0x708cf770093fc934) rather than one from
+     another module (ham_plate's 0xcf752a73093fc934).
+  4. EVERY TEXTURE SLOT MUST POINT AT A TEXTURE THE PACKAGE SHIPS.  Walk the texture tables by
+     structure (u32 N, then N x {u32 slot_thin, u64 tex}); a single dangling slot stops the material
+     completing and takes the whole package offline - 9H.104.
+
+FIXES THAT MADE IT POSSIBLE, now in the toolchain:
+
+  * scripts/resource_tools/texture_tools.py writes the NVIDIA-native DDS header: 'UVER' @0x3c,
+    'NVTT' @0x44, 0x00020100 @0x48, DDPF_NORMAL 0x80000004 + 'A2XY' @0x58 for ATI2/BC5.
+  * scripts/build_level_mod.py: unit_materials['*'] fallback, and build.footer_material, which stamps
+    the footer u64 on EVERY unit the build writes (per-path maps silently missed dev-expanded
+    instances: 4 of 15 bound).
+  * The texture-size suspicion was measured and dismissed: 2,593 shipped textures include 25 at
+    2048x2048 and one at 5060x5060. Size was never the problem.
+
+DEAD ENDS NOW DOCUMENTED SO THEY ARE NOT REPEATED: shadowing a native material hash (9H.100), shadowing
+a native texture hash (9H.101), hand-built 52-byte materials, the 32-swatch caverock_set clone with 31
+cross-package texture refs (9H.104), ham_plate's shader in a caves level (9H.105), and the native
+resolver hook, which cannot be installed because MinHook cannot build a trampoline for FUN_00670190
+(9H.102).
+
+NEXT (not started): per-instance materials. Each plank that should wear a different surface needs its
+own novel swatch name + material + footer, since the swatch name is the lookup key - one material per
+surface, not per unit.
+
+9H.107 MIRROR ORIENTATION AND THE GEOMETRY-NODES INSTANCE COLLAPSE (2026-11-01)
+
+Two geometry faults reported by the author AFTER the wood rendered: (a) mirrored objects keep the
+wrong normals, so some faces cull; (b) the geometry-nodes scatter places only ONE of the instanced
+objects over every point. Both were answered from the .blend the build actually exports from, not
+from the GLB - `build_level_blend --export` runs Blender on quilt_test.blend and everything downstream
+reads the GLB it writes.
+
+A. THE MIRROR (our bug - fixed)
+
+What the .blend holds (object-mode Mirror modifiers, all mirroring across the empty LEVEL_MIDPOINT):
+
+    Planks             axes [X]        1 copy
+    Standing_Plank.001 .. .011   axes [X,Y]   3 copies each
+    Wood Support.001 / .002      axes [X,Y]   3 copies each
+    -> 14 modifiers; the GLB carries 40 mirrored placements
+
+WHY THE ORIENTATION BREAKS, AND WHY ONLY SOME OF THEM.  The exporter used to carry a mirror as a
+NEGATIVE OBJECT SCALE in the record (`gauntlet_scale`). That places the geometry exactly right - the
+author confirmed the geometry is in the right places - but it REVERSES TRIANGLE WINDING whenever the
+transform's determinant is negative, and this renderer does not compensate for a negative record
+scale: front faces become back faces and are culled.
+
+A Mirror modifier with use_axis = (X, Y) emits 2^n - 1 copies, and their determinants differ:
+
+    mask X only      det = -1   REFLECTION   winding reversed -> CULLED      <- reported broken
+    mask Y only      det = -1   REFLECTION   winding reversed -> CULLED      <- reported broken
+    mask X+Y         det = +1   a 180 deg ROTATION   winding preserved -> FINE   <- reported fine
+
+the author's observation - "x and y mirrors are the ones where orientation is messed up, the xy mirror
+is fine" - is exactly what that arithmetic predicts, which is what confirmed the cause.
+
+FIX (scripts/blender_export_glb.py, new `baked_reflection()`).  The reflection is BAKED INTO A PRIVATE
+MESH instead of being carried as a scale:
+
+    local = obj.matrix_world^-1 @ M          the reflection in the OBJECT's own frame
+    dup.data = obj.data.copy(); dup.data.transform(local)
+    if local.determinant() < 0: dup.data.flip_normals()      (bmesh reverse_faces fallback)
+    dup.matrix_world = obj.matrix_world      so the resulting world transform is still M
+
+`flip_normals()` runs ONLY for a negative determinant, so the X+Y copy - a rotation - is transformed
+and left alone, which is what makes it keep rendering correctly. Both call sites were converted:
+realize_mirrors() (object-mode mirrors) and realize_instances()'s host-mirror copies, where
+`local = mw^-1 @ mm` and the copy stays at the UNREFLECTED instance matrix.
+
+CONSEQUENCES, stated because they are deliberate: a baked mirror no longer shares its source's mesh,
+so each mirrored half becomes its OWN unit (the old trick kept one unit and paid for it with the
+winding bug), and `gauntlet_scale` is no longer written for mirror copies - writing it would put the
+negative scale straight back. FINDINGS 9H.66 chose mesh sharing to avoid shipping geometry twice; that
+trade is now reversed because correct orientation cannot be expressed by a negative scale here.
+
+B. THE GEOMETRY-NODES SCATTER (authoring issue - not the exporter)
+
+Read straight out of the .blend (`inspect_scene.py`, run headless against quilt_test.blend):
+
+    OBJECT Dist plane   group 'Distribute Everything'
+      GeometryNodeInstanceOnPoints
+          in.Instance  <- GeometryNodeCollectionInfo.Instances
+          Pick Instance = True        Instance Index = 0   <-- NOT LINKED
+      GeometryNodeCollectionInfo
+          Reset Children = True       Separate Children = True
+
+`Pick Instance = True` with a CONSTANT `Instance Index` of 0 means every point picks child 0 of the
+collection - one object repeated over every point, exactly as reported. Nothing in the exporter does
+this: the GLB already carries 96 instanced nodes across 14 distinct unit keys (LIB_Plank.001..011 each
+4-6 placements, LIB_caves_bone_01 x13, _02 x21), so the scatter DOES reach the file with variety
+wherever the index is driven.
+
+TO FIX IN BLENDER: feed `Instance Index` on the Instance on Points node from a Random Value (integer,
+0 .. child-count-1), or set `Pick Instance = False` if a single object is intended. `Planks`
+('Mult Curve Instancing') varies correctly because its Selection input is driven by a Random Value.
+
+STATUS: (A) fixed in blender_export_glb.py, syntax-checked, and verified by a standalone headless
+export of quilt_test.blend to /tmp/test_export.glb (see 9H.107.1 for the numbers). (B) is an authoring
+change in the .blend - it cannot be fixed from the exporter without overwriting the author's graph.
+
+9H.107.1 MIRROR FIX, FINAL SHAPE: ONE REFLECTED UNIT PER MODEL (verified by a real export)
+
+The first cut of the fix keyed every baked copy by its OBJECT name, which turned 40 mirror copies into
+40 units. The author pushed back - "mirrors shouldn't be their own units, they should just be a
+mirrored unit" - and that is right. A reflected copy cannot be the SAME unit (the mesh must differ,
+see 9H.107), but it must be ONE variant per MODEL, shared by every mirrored placement of that model.
+
+THE TWO IDENTITIES THAT MAKE ONE VARIANT ENOUGH:
+
+    R_y      = Rz(180) . R_x        any single-axis reflection is the X reflection plus a rotation
+    X and Y  = two reflections      det (+1): a 180 deg ROTATION, not a reflection at all
+
+So the X reflection is baked ONCE into the variant's mesh, every other single-axis reflection is that
+same variant placed with the leftover rotation, and the X+Y case needs NO variant - the source mesh
+already winds correctly under a pure rotation. That last identity is why the author saw the xy mirror
+render correctly while x and y culled, and it is the check that confirmed the whole diagnosis.
+
+HOW THE PLACEMENT IS DERIVED.  With Mx = frame @ Rx @ frame^-1 @ obj.matrix_world (the canonical X
+reflection), the variant's mesh carries `local = obj.matrix_world^-1 @ Mx`, and a reflection case
+places it at
+
+    A = M @ Mx^-1 @ obj.matrix_world          det(A) = +1  ->  POSITIVE scale
+
+so the record never carries the negative sign that reversed the winding.
+
+MEASURED in a standalone headless export of quilt_test.blend (blender_export_glb.py -> /tmp/test_export.glb):
+
+    mirrors: 39 MIRROR copy(s) from 14 object(s)   (x x13, x+y x13, y x13)
+    mirror nodes in the GLB: 39     distinct unit keys among them: 15
+        Standing_Plank                 x11   <- the x+y copies, ORIGINAL unit, positive scale
+        Standing_Plank.001..011_mirror x2 each  <- x and y SHARE one variant per model
+        Wood Support / .001_mirror / .002_mirror
+    mirror nodes carrying a NEGATIVE node scale: 0
+
+`Planks` (the curve) contributes no variant: a Curve's data cannot be baked or winding-flipped, it is
+never placed, and realize_instances() mirrors each of its INSTANCES individually (31 of them).
+
+TOOLING NOTE: tag_units reports 67 "LIB_ master data block(s)" where it used to say 37. That is a
+counting artifact - master_of is keyed on DATA name, and a baked variant has its own data - not 30 new
+masters. Variant objects are renamed with the LIB_ prefix stripped so they are not counted as masters,
+and they carry `gauntlet_mirror_of` so dev_orphan_masters() excludes them.
+
+9H.107.2 MIRROR FIX DEPLOYED - CORRECT ORIENTATION, AND ONE REMAINING BLOAT
+
+Second validation of the mirror fix, with the canonical reflection unified to a single model-space
+constant (REFLECT_X = diag(-1,1,1)) used by BOTH mirror paths, so a reflection is baked identically
+whichever path produced it:
+
+    A = M @ REFLECT_X        det(A) = +1  -> the placement's scale stays POSITIVE
+
+because the variant's mesh already carries REFLECT_X, and A . REFLECT_X = M lands it exactly on M.
+
+HEADLESS EXPORT (quilt_test.blend -> GLB):
+
+    mirrors: 39 copy(s) from 14 object(s)   (x x13, x+y x13, y x13)
+    instance mirrors: 31
+    mirror nodes in the GLB: 39, distinct unit keys among them: 15
+    mirror nodes carrying a NEGATIVE node scale: 0        <- the winding bug cannot recur this way
+
+DEPLOYED BUNDLE (18:30:47): 63 resources = package 1 | unit 58 | texture 2 | material 1 | level 1;
+all 58 units placed by the level, all 58 carry footer 0xa7303f91a211e285 (materials/duckomp_wood);
+171 placements.
+
+REMAINING BLOAT, MEASURED AND NOT YET FIXED.  Units went 15 -> 58 because every reflected copy is now
+its own unit (correct), but the INSTANCE mirrors are still one unit per instance rather than per model:
+
+    units/custom/duckomp_room/plank_001_inst_mirror
+    units/custom/duckomp_room/plank_001_inst_001_mirror
+    units/custom/duckomp_room/plank_001_inst_002_mirror
+
+All three deliberately share ONE `gauntlet_unit` key (plank_001_mirror) and one identical baked mesh,
+but the build's unit PATH is derived from the NODE NAME, which Blender forces to be unique per object.
+So the sharing is defeated downstream, not in the exporter. THE FIX IS TO KEY DEV UNITS ON
+gauntlet_unit INSTEAD OF ON THE NODE NAME (level_from_glb.dev_unit_tags already returns the key; the
+path/unit-name derivation in build_level_mod / build_own_units is what names them). That would collapse
+those three to one and should bring 58 units back to roughly 20.
+
+NOT A CORRECTNESS PROBLEM: every one of the 58 is placed, wears the wood material, and has correct
+winding, so the level renders the same geometry either way - the cost is bundle size and unit count.
+
+9H.108 EVERY `LIB_` OBJECT IS ITS OWN UNIT - THE .001 SUFFIX MUST NOT MERGE THEM (2026-11-01)
+
+THE AUTHOR'S RULE, stated flatly: "LIB_ objects should not be subject to the .001... naming culls.
+LIB_ objects should always be separate."  That is correct and it was being violated in TWO places.
+
+SYMPTOM: twelve different plank models in the .blend, ONE plank in game, repeated over every point.
+
+MEASURED, BEFORE THE FIX:
+
+    GLB (correct all along)   LIB_Plank 124 | .001 226 | .002 159 | .003 224 | .004 226 | .005 163
+                              .006 117 | .007 165 | .008 122 | .009 224 | .010 117 | .011 163
+    BUILT UNITS (wrong)       plank 124 | plank_001 124 | plank_002 124 | plank_003 124 ...
+                              every one md5 eca4dea3ac, i.e. all shipped LIB_Plank's mesh
+
+The renderer never had a chance: the level was placing twelve unit paths that all contained the same
+geometry.
+
+DEFECT 1 - tag_units() KEYED MASTERS BY SHARED MESH DATA.  `master_of.setdefault(o.data.name, key)`
+means that when two `LIB_` objects share a data block, the FIRST one's key wins and the second is
+tagged with the first's name.  Fixed: a `LIB_`-named object now ALWAYS takes its own key,
+`<name minus LIB_>`, with only `_inst` copies folded back onto their model and every `_mirror` copy
+folded to `<model>_mirror`.  lib_own_key() carries the rule and the reasoning.
+
+DEFECT 2 - build_own_units PARSED ITS MAPPING BEFORE IT KNEW IT WAS IN DEV MODE.  This is the one that
+actually collapsed the units:
+
+    dev = False                              # set TRUE only when `--dev-units` is reached
+    def key_of(name): return name if dev else base_name(name)
+    ...
+    mapping[key_of(name)] = path             # <- BASE=UNIT positionals are parsed FIRST
+
+build_level_mod writes `PLANK.001=units/... --out ... --dev-units`, i.e. `--dev-units` comes LAST, so
+while the mapping was built key_of() was still on base_name(), and `Plank.001` -> `Plank`. Every plank
+path then resolved to the group `Plank` and wrote LIB_Plank's mesh.  Fixed by PRE-SCANNING argv:
+
+    dev = '--dev-units' in argv[2:]
+
+VERIFIED AFTER THE FIX (same GLB, no re-export needed):
+
+    plank 124 | plank_001 226 | plank_002 159 | plank_003 224 | plank_004 226 | plank_005 163
+    plank_006 117 | plank_007 165 | plank_008 122 | plank_009 224 | plank_010 117 | plank_011 163
+
+matching the GLB exactly, and the bundle went from 63 resources to 45 (package 1 | unit 40 | texture 2 |
+material 1 | level 1) because reflected copies now collapse to one variant per model
+tag_units reports 180 tagged objects from 67 LIB_ data blocks; the 67 is a data-name count, not a unit
+count - the units are 40.
+
+WHY base_name() IS STILL RIGHT EVERYWHERE ELSE.  Its job is to merge an INSTANCE with its MASTER
+(`Floor.001` is `LIB_Floor`) and to resolve the author's kind for templates/colliders.  The author's LIB_
+rule only overrides it for the LIB_ MASTERS themselves, which are twelve models, not twelve spellings of
+one.
+
+DRAGON JAW (the second report).  The build already resolves it natively and says so:
+
+    === kind caves_dragon_skull_01_jaw -> NATIVE props/d01_caves/caves_dragon_skull_01_jaw  (not built, not shipped)
+
+so it is not being rebuilt with our material.  Note there are STALE jaw unit files on disk from earlier
+builds (units_custom_duckomp_room_caves_dragon_skull_01_jaw.unit, ..._dragon_jaw_node16.unit); they are
+not in the resource list and do not ship, but a stale-file sweep before packaging would rule them out
+entirely.
+
+9H.109 THE DRAGON JAW WENT MAGENTA BECAUSE THE LEVEL RECORD GAVE IT OUR MATERIAL (2026-11-01)
+
+Not the unit and not the mesh: the LEVEL RECORD.  Reading the deployed level around the jaw's unit hash:
+
+    jaw unit hash 0x900b573292b6a18e
+       +0  0x900b573292b6a18e      the native unit  (props/d01_caves/caves_dragon_skull_01_jaw)
+       +8  0xa7303f91a211e285      OUR material    <- the overrides
+
+The jaw's NATIVE unit names `m_caves_dragon_bones` (thin 0x7e367da6) in its mesh block. Our material
+registers `m_duckomp_wood` (thin 0xc8957b79). So FUN_00670190 hashed 0x7e367da6, our material did not
+carry that key, the lookup missed, and the renderer drew the error material. The bones beside it were
+fine because their two records happened to keep the native hash - and both facts are visible in the
+build's own summary line:
+
+    material: 128 of OUR placement(s) -> 0xa7303f91a211e285 x128
+    material: 41 NATIVE placement(s) keep their own -> 0x71a5f63129626987 x41   <- jaw was NOT among them
+
+WHY IT WAS CLASSIFIED AS OURS.  level_from_glb decided ownership by CORPUS MEMBERSHIP:
+
+    own_paths = {p for p in OWN_UNITS.values() if p not in corpus}
+
+`corpus` is the cached map of "which shipped level places this unit, with which material". Any native
+path MISSING from that cache therefore counted as OURS and took the `*` material. That is the wrong
+kind of test: absence from a cache is not evidence of ownership.
+
+FIX - PASS THE BUILT SET INSTEAD OF INFERRING IT.  build_level_mod already knows which kinds it built
+(the ones with a template; the rest are reported "-> NATIVE ... (not built, not shipped)"), so it now
+passes `--built-unit <unit path>` for each one, and level_from_glb uses that set verbatim:
+
+    own_paths = set(BUILT_UNITS) if BUILT_UNITS else {p for p in OWN_UNITS.values() if p not in corpus}
+
+The inference survives only as a fallback for callers that do not pass the flag.
+
+VERIFIED IN THE DEPLOYED LEVEL (18:47:54):
+
+    material: 126 of OUR placement(s) -> 0xa7303f91a211e285 x126
+    material:  36 NATIVE placement(s) keep their own -> 0x71a5f63129626987 x36
+    jaw      2 placements -> ours 0  native 2
+    bone_01 13 placements -> ours 0  native 13
+    bone_02 21 placements -> ours 0  native 21
+
+RULE, for the next prop that turns up magenta: a placement may only take OUR material if THIS BUILD
+built its unit.  Everything else is the game's, and the game's own material is the only thing its
+native mesh-block swatch name will resolve against.
+
+9H.110 THE WATER WORE WOOD BECAUSE THE FOOTER STAMP WAS GLOBAL (2026-11-01)
+
+`LIB_caves_water_4c_4c_01` is one of OUR units - it is built from the AUTHOR's own mesh, which is the
+whole point of 9H.73 (`blocks/d01_caves/water/caves_water_4c_4c_01` is a 4x4-cell BLOCK, 64x64 units,
+far larger than the author's pond) - and `build.footer_material` then stamped it with the wood like
+every other unit. So the pond turned into planks.
+
+THE NATIVE RESOURCE IS A MATERIAL THAT SHARES THE UNIT'S PATH.  From the shipped corpus
+(0164ad48615ba9ed, entry 1336):
+
+    type     material
+    typehash 0xeac0b497876adedf
+    namehash 0x24e90bd10dfcaf16
+    name     blocks/d01_caves/water/caves_water_4c_4c_01     376 B
+
+and the same path also exists as a UNIT (entry 1060, 1,166 B) - the pair share a name, so the material
+hash and the unit hash are identical, which is why the corpus lookup for that kind returns what looks
+like the unit hash. It is the material.
+
+FIX - TWO LINES OF CONFIGURATION, NO NEW MECHANISM:
+
+    unit_materials   units/custom/duckomp_room/caves_water -> blocks/d01_caves/water/caves_water_4c_4c_01
+    footer_exclude   ['caves_water']
+
+`--bind-material` already sets a unit's footer from `unit_materials`, and `build.footer_exclude` stops
+the global stamp from overwriting it. Any other kind that must keep a native look gets the same two
+lines - this is the general escape hatch, not a water special case.
+
+VERIFIED IN THE DEPLOYED BUNDLE (18:50:42, 45 resources):
+
+    units 40 -> footers: wood 39 | water-native 1 | anything else 0
+    water placements: 14, every record material 0x24e90bd10dfcaf16 (NATIVE WATER)
+    level 164 placements
+
+RULE: the global footer stamp is for the bulk look; a kind that must keep the game's own material needs
+BOTH an explicit unit_materials entry AND a footer_exclude entry, or the stamp silently wins.
+
+9H.111 BINDING A NATIVE MATERIAL NEEDS TWO THINGS, NOT ONE - THE WATER'S MISSING TEXTURE (2026-11-01)
+
+9H.110 bound the water unit's FOOTER to the game's water material and the pond came back as a MISSING
+TEXTURE rather than water. The footer was right; the other half was wrong.
+
+THE RESOLVER NEEDS BOTH:
+
+    footer      the material RESOURCE the unit binds        -> which material gets loaded
+    mesh block  the swatch NAME that material registers     -> which of its swatches FUN_00670190 finds
+
+We had set the footer to `blocks/d01_caves/water/caves_water_4c_4c_01` (0x24e90bd10dfcaf16) while the
+unit's mesh block still said `m_duckomp_wood` (thin 0xc8957b79, our material's key). The water material
+does not carry that key, so the lookup missed even though the material itself was bound.
+
+THE KEY THE WATER MATERIAL REGISTERS, decoded from its 376 bytes
+(scripts/Exports/extracted_materials/raw/24e90bd10dfcaf16.material):
+
+    0x00 u32 10 (version)   0x04 u32 1 (texture-slot count)
+    0x08 u64 0x409c378896db8932   shader field, whose LOW 32 bits are 0x96db8932
+    0x1c u32 0xf5c97d31 (normal slot)  ->  0x20 u64 0x658808f40b560d36
+         = blocks/d01_caves/caves_water_01_norm
+    and thin('m_caves_water_01') = 0x96db8932, present at 0x08 - the only such key in the blob
+
+So the swatch name is `m_caves_water_01`, and OUR WATER UNIT WAS BUILT BY THE AUTHOR'S OWN NODE WHOSE
+MATERIAL WAS LITERALLY NAMED `m_caves_water_01` (9H.99 recorded that string on this very unit before
+the global --material-name replaced it).
+
+FIX - the mesh-block string is now per unit:
+
+    build.unit_mesh_material = { 'units/custom/duckomp_room/caves_water': 'm_caves_water_01' }
+
+build_level_mod resolves it per invocation, falling back to build.mesh_material, so the planks keep
+m_duckomp_wood and the water names the game's own swatch.
+
+VERIFIED IN THE DEPLOYED BUNDLE (18:54:02, 45 resources):
+
+    footers      wood 39 | water-native 1 | other 0
+    mesh strings m_duckomp_wood 39 | m_caves_water_01 1
+
+RULE, extending 9H.110: a kind that keeps a NATIVE look needs THREE matching settings, and missing any
+one of them gives a different failure:
+
+    unit_materials[path] = <native material>   (footer)      absent -> renders OUR material
+    footer_exclude += [slug]                   (stamp guard)  absent -> the global stamp overwrites it
+    unit_mesh_material[path] = <swatch name>   (mesh block)   absent -> material bound, swatch missed
+
+MAGENTA means the MATERIAL was not found. A MISSING TEXTURE means the material was found and its SWATCH
+was not. That distinction is what identified this one.
+
+9H.112 THE PLANKS DID NOT COLLIDE BECAUSE NOTHING IN THEIR GEOMETRY DECIDES COLLISION (2026-11-01)
+
+The author asked for the LIB_ plank geometry to be checked for flags or markers that would explain why
+those planks collide while the custom pieces do not. Measured on quilt_test.blend, there are none:
+
+    objects with coll/phys/hit/block/solid in the name ...... 0
+    LIB_Plank   custom props none, modifiers none, children none, vertex groups none
+    LIB_caves_water_4c_4c_01 ................. identical: nothing but a mesh, a UVMap and a material
+    scene custom properties .................. none
+    rigid bodies / soft-body collision ....... none on any object
+
+A mesh in this format has no collision of its own. The collision lives in the UNIT'S TRAILER, and the
+splice copies it from the template the unit is built on, so the question is which template each kind
+pointed at - and the build log answers it directly, because it reads the physics back out of the file
+it just wrote:
+
+    role none   physics 108 B, nav 'floor'      <- every plank, every standing plank, the water
+    role walkable -> 0xea19fa9b9a9dc86a.unit   physics 108 B, nav 'floor'   (3 sub-shapes)
+    role collision -> 0xf8d74c42991589b7.unit  physics 220 B, nav 'blocker' (7 sub-shapes)
+
+The 'none' role falls back to the SAME template as 'walkable' - the caves floor - so a plank built with
+no role wears a flat nav 'floor' slab instead of a blocker box. That is why the authored planks, taken
+from a game asset whose own trailer was a blocker, collide in the asset and not here.
+
+ROLE ASSIGNMENT IS NAME FLAG -> build.physics -> 'none' (role_of(), build_own_units.py). No LIB_ object
+is named with a _walkable/_collision flag, and build.physics was empty, so everything landed on 'none'.
+
+FIX ATTEMPTED, DEPLOYED, AND REVERTED. build.physics was set to 'collision' for all 24 plank bases
+(Plank, Plank.001-011 and both _mirror families), which did what it says - the build read back
+
+    24 role collision  physics  220 B, nav 'blocker'
+    16 role none       physics  108 B, nav 'floor'
+
+and on disk plank and plank_001_mirror became 220 B / nav blocker / 7 shapes while caves_water and
+standing_plank stayed at 108 B / nav floor / 3 shapes. build_level_mod already passed build.physics
+through (--physics=BASE=role), so no script change was needed.
+
+THE AUTHOR'S REPORT AFTER LAUNCH: "that ruined all of the collision". So the mapping is reverted to {}.
+
+WHAT THAT MEANS. 'none' -> the caves floor template was the WORKING state for these kinds, and the
+pillar's blocker inside a quilt piece does not work at all - it is not a case of "better collider" but of
+a collider that is wrong for a piece spliced onto the quilt. The diagnosis below still holds (a unit's
+collision is its template's trailer, and the planks were on the floor's 108 B slab like everything else),
+but it also means THE PLANKS AND THE CUSTOM PIECES WERE ON THE SAME TRAILER ALL ALONG, so the role cannot
+be what makes the author's own planks collide and our custom pieces not. That difference has to come from
+somewhere else, and it is NOT the mesh (proved by the audit above) - so look next at the PLACEMENT side
+(9H.113 shows the level already moves mirrored placements), at what the author means by "the planks
+collide", and at whether the reference asset's collision comes from the LEVEL's own geometry rather than
+from any unit trailer.
+
+RULE (still true): a unit's collision is its TEMPLATE'S TRAILER, never its mesh. But do not swap a kind
+onto the pillar template to "give it collision" - measured, that breaks collision on a quilt piece.
+
+9H.113 THE MIRROR IS EXACT IN THE EXPORT - THE NORTH-SOUTH OFFSET IS NOT THERE (2026-11-01)
+
+The author reports the planks' mirror is "just a little off on the north-south". Before changing the
+bake, the export was measured, because blender_export_glb bakes a reflected mesh and places it at
+A = M @ REFLECT_X: since REFLECT_X is its own inverse, the world map is A @ REFLECT_X = M, exactly the
+modifier's own placement, and the frame (mirror_object) case reduces to the same thing because
+M is derived as frame @ mirror @ frame^-1 @ obj.matrix_world.
+
+MEASURED on Levels/quilt_test.glb - every mirrored node against its base, world AABB centres from the
+accessor min/max, 30 pairs:
+
+    LIB_Plank.001_inst_mirror      mirror ( 4.54, 2.66, -8.17)  base (51.78, 2.66, -8.17)  delta (-47.244, +0.000, +0.000)
+    LIB_Plank.002_inst_mirror      mirror ( 5.39, 2.67, -8.18)  base (50.94, 2.67, -8.18)  delta (-45.547, +0.000, +0.000)
+    LIB_Plank.003_inst_mirror      mirror ( 6.23, 2.64, -8.17)  base (50.10, 2.64, -8.17)  delta (-43.874, +0.000, +0.000)
+    ...
+    all 30 pairs: |dy| = |dz| = 0.000
+
+The reflection is a pure X flip about the modifier's own plane: north-south and vertical are untouched
+to the last digit. The level side was checked next - the mirrored records carry PROPER rotations and
+POSITIVE scales (plank_001_mirror rot [-0.0, 0.0, 0.7071, -0.7071], the standing planks [-0.0, -0.0,
+-0.0, -1.0]), and each variant has its OWN collider shift in unit_offsets.json, so the shift is not
+being borrowed from the base either:
+
+    plank_001        [3.121063, 0.300173]
+    plank_001_mirror [3.128326, 0.300173]      <- same y, different x, as a reflection in x must be
+
+So the export places every mirror correctly. THE OFFSET IS IN THE LEVEL, and it is measurable. The three
+`plank_001` placements and the three `plank_001_mirror` ones pair up one to one by their scales - the two
+sets are the same three planks, seen from both sides - and the records say:
+
+    scale 1.1163,1.2583,0.9378   base (58.521, 6.293, 0.621)   mirror ( 6.346, 10.412, 0.621)
+    scale 1.1045,1.1691,0.9883   base (47.240, 6.314, 2.179)   mirror (17.628, 10.390, 2.179)
+    scale 0.9754,1.1503,0.9742   base (35.915, 6.552, 3.818)   mirror (28.952, 10.152, 3.818)
+
+Every pair matches EXACTLY in z and in scale, and the mirror's depth (y) is consistently about 4 units
+deeper: dy = -4.119, -4.076, -3.600 - which is the author's "just a little off on the north-south". The
+collider shift cannot be it (its y is 0.300173 for both the base and the mirror, and identical), and the
+export cannot be it (dy = 0.000). So the error is introduced between the GLB node and the record, on the
+one axis the reflection does NOT touch - which points at how the mirrored placement's rotation is
+composed with the reflection, not at the bake. NEXT: dump the GLB node translation for these same six
+placements and diff it against the record, so the stage that moves y by 4 is named rather than guessed.

@@ -44,6 +44,7 @@ import pathlib
 import re
 import datetime
 import json
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -554,7 +555,10 @@ def main() -> int:
         # resources but the ORIGINAL own_units is not reproducible, which is the point
         # of writing it at all.  A fresh build dict, so the loaded config is not mutated.
         spec['build'] = dict(spec['build'], own_units=expanded)
-        spec['resources'] = [r for r in spec['resources'] if r['type'] == 'level'] + resources
+        # KEEP EVERYTHING THAT IS NOT A UNIT.  This used to rebuild the list as level + units, which
+        # silently dropped textures and materials - the bundle shipped without them and the level's
+        # material override pointed at a resource that was not there (FINDINGS 9H.82).
+        spec['resources'] = [r for r in spec['resources'] if r['type'] != 'unit'] + resources
         # BESIDE the real one, not in build/: mod_bundle_builder.py resolves every R source
         # relative to the json's OWN directory, so a copy one level down would look
         # for units/ and the .level in the wrong place and fail on the first one.
@@ -583,6 +587,7 @@ def main() -> int:
     offsets_file = mod_dir / 'build' / 'unit_offsets.json'
     if offsets_file.exists():
         offsets_file.unlink()
+    built_paths = []                       # the units THIS build actually built (see --built-unit)
     for u in own:
         # A KIND WITH NO TEMPLATE IS A NATIVE UNIT: the level references the GAME'S OWN resource
         # by hash, nothing is built and nothing is shipped, so the engine instances the game's
@@ -592,22 +597,47 @@ def main() -> int:
             print('\n=== kind %-24s -> NATIVE %s   (not built, not shipped)'
                   % (u['base'], u['unit']))
             continue
+        built_paths.append(u['unit'])
         tpl = Path(u['template'])
         tpl = tpl if tpl.is_absolute() else (HERE / tpl)
+        # `*` is the fallback for units this build GENERATES rather than names: dev-unit expansion
+        # turns LIB_ masters and their nodes into paths like `.../plank_011` that no static
+        # `resources` entry lists, so a per-path map silently misses them (measured: 0 of 15 units
+        # got a footer with a path-only map).  Native units cannot be caught by this: they have no
+        # template and `continue` above, so nothing native is ever rebound.
+        _um = build.get('unit_materials') or {}
+        mat_for_unit = _um.get(u['unit']) or _um.get('*')
         cmd = [sys.executable, HERE / 'build_own_units.py', glb, tpl,
                '%s=%s' % (u['base'], u['unit']), '--out', unit_dir,
                '--mesh-frame=%s' % frame, '--offsets=%s' % offsets_file]
+        # THE MESH-BLOCK STRING CAN BE PER UNIT.  `build.mesh_material` is the global swatch name (every
+        # plank wears the wood), but a kind that keeps its NATIVE material must name the swatch THAT
+        # material registers, or the lookup misses even though the footer is right.  The water is the
+        # case: its material (blocks/d01_caves/water/caves_water_4c_4c_01, 376 B) carries thin
+        # `m_caves_water_01` = 0x96db8932, so a unit labelled m_duckomp_wood resolved to nothing and drew
+        # the missing-texture fallback.
+        _mesh_names = build.get('unit_mesh_material') or {}
+        mesh_name = _mesh_names.get(u['unit']) or build.get('mesh_material')
+        if mesh_name:
+            # the material NAME the mesh block carries - what the renderer resolves
+            cmd.append('--material-name=%s' % mesh_name)
+        if mat_for_unit:
+            # the material binds through the unit footer, so it is set while the unit is built
+            cmd.append('--bind-material=%s=%s' % (u['base'], mat_for_unit))
         if dev:
             cmd.append('--dev-units')
         for role, path in templates.items():
-            # `strip:PATH` is a template spec, not a path: resolve only the inner path
+            # `strip:PATH` is a template spec, not a path: resolve only the inner path.
+            # NOT `spec`: that name is the mod json's config dict, and this loop is in the same
+            # scope - assigning to it left the dict replaced by a string for every later stage
+            # (it is what crashed the materials stage at 673 the first time it ran).
             if path.startswith('strip:'):
                 inner = Path(path.split(':', 1)[1])
-                spec = 'strip:%s' % (inner if inner.is_absolute() else (HERE / inner))
+                tpl_spec = 'strip:%s' % (inner if inner.is_absolute() else (HERE / inner))
             else:
                 rp = Path(path)
-                spec = str(rp if rp.is_absolute() else (HERE / rp))
-            cmd.append('--physics-template=%s=%s' % (role, spec))
+                tpl_spec = str(rp if rp.is_absolute() else (HERE / rp))
+            cmd.append('--physics-template=%s=%s' % (role, tpl_spec))
         for base, role in physics.items():
             cmd.append('--physics=%s=%s' % (base, role))
         # PER-KIND TEMPLATES (FINDINGS 9H.45): a kind can name its own template instead of its
@@ -621,6 +651,127 @@ def main() -> int:
                        % (base, ','.join('%s:%s' % (k, v) for k, v in sorted(ops.items()))))
         if not run(cmd, 'unit %s  (template %s)' % (u['base'], tpl.name)):
             return 1
+
+    # -- 2a-bis. footer material, stamped on EVERY unit we built --------------
+    # `--bind-material` reaches build_own_units keyed by the unit's BASE name, and dev-unit
+    # expansion generates instances (`Plank.002`, `..._node1449`) whose base does not resolve to
+    # the one it was given - measured: 4 of 15 shipped units got the footer, 11 kept the template's
+    # native material and would have rendered as caves rock next to wooden neighbours.  Stamping
+    # here is unconditional and length-preserving (an 8-byte overwrite at [-16:-8] inside the
+    # 32-byte footer), so it cannot corrupt a unit, and it runs over the directory build_own_units
+    # just wrote - never over a template.
+    footer_material = build.get('footer_material')
+    if footer_material:
+        from bundle_tools import murmur_hash64 as _m64                     # noqa: E402
+        want = _m64(footer_material)
+        stamped = 0
+        skip = [s.lower() for s in (build.get('footer_exclude') or [])]
+        for f in sorted(unit_dir.glob('*.unit')):
+            # A UNIT THAT MUST KEEP ITS OWN MATERIAL IS EXCLUDED BY NAME.  The global stamp is right for
+            # the bulk (every plank wears the wood), but some kinds are OUR units built from the author's
+            # mesh and still need the GAME's material - the water is the case that exposed it:
+            # `LIB_caves_water_4c_4c_01` is built from the author's own mesh (9H.73) yet drew wood,
+            # because this pass rewrote its footer.  Excluded units keep whatever --bind-material set.
+            if any(s in f.stem.lower() for s in skip):
+                continue
+            blob = bytearray(f.read_bytes())
+            if len(blob) < 32:
+                continue
+            if struct.unpack_from('<Q', blob, len(blob) - 16)[0] != want:
+                struct.pack_into('<Q', blob, len(blob) - 16, want)
+                f.write_bytes(bytes(blob))
+                stamped += 1
+        print('\n=== footer material %s (0x%016x) stamped on %d unit(s)' %
+              (footer_material, want, stamped))
+
+    # -- 2b. materials --------------------------------------------------------
+    # THE MATERIAL IS A BUILD PRODUCT, NOT A FILE SOMEONE LEFT IN build/ (2026-11-01).  This stage
+    # did not exist, so `build/materials/*.material` was whatever the last manual run wrote - and
+    # the last manual run was the no-remap CONTROL, which ships the cloned native material
+    # byte-for-byte, i.e. a material that binds the TEMPLATE's textures and not ours.  A material
+    # that binds textures the package does not contain renders magenta exactly like a material that
+    # fails to resolve, so that control could not distinguish the two, and every later "remap" run
+    # re-shipped the same unmodified file.  The freeze below is what makes that impossible:
+    #   * the texture manifest is re-dumped whenever the .blend is newer than it;
+    #   * build_materials.py always runs, so the patches are applied or the build stops;
+    #   * every shipped material is then RE-READ and its diffuse/normal entries must point at
+    #     textures this bundle actually ships.
+    wants_material = bool(build.get('material_clone')) or any(
+        r.get('type') == 'material' for r in (spec.get('resources') or []))
+    if wants_material:
+        tex_manifest = mod_dir / 'build' / 'textures.json'
+        tex_dir = mod_dir / 'build' / 'textures'
+        tex_stale = (not tex_manifest.exists()
+                     or (blend and blend.exists()
+                         and blend.stat().st_mtime > tex_manifest.stat().st_mtime + 1))
+        if tex_stale:
+            if not blend or not blend.exists():
+                print('materials: %s is missing and there is no build.blend to dump it from'
+                      % tex_manifest)
+                return 1
+            tex_dir.mkdir(parents=True, exist_ok=True)
+            if not run([blender, '--background', blend, '--python', HERE / 'dump_textures.py',
+                        '--', tex_dir, tex_manifest], 'textures %s' % tex_manifest.name):
+                return 1
+        else:
+            print('\n=== textures %s (up to date with the .blend)' % tex_manifest.name)
+        if not run([sys.executable, HERE / 'build_materials.py', args.mod_json],
+                   'materials of %s' % name):
+            return 1
+        # THE GUARD.  Read what was written, not what the writer says it wrote.
+        from build_materials import DIFFUSE_THIN, NORMAL_THIN, find_entry_value  # noqa: E402
+        from bundle_tools import murmur_hash64                                    # noqa: E402
+        shipped_tex = {r['path']: murmur_hash64(r['path']) for r in (spec.get('resources') or [])
+                       if r.get('type') == 'texture'}
+        by_name = {h: p for p, h in shipped_tex.items()}
+        for res in [r for r in (spec.get('resources') or []) if r.get('type') == 'material']:
+            src = mod_dir / res['source']
+            if not src.exists():
+                print('materials: %s is declared in the mod json but %s does not exist'
+                      % (res['path'], src))
+                return 1
+            blob = src.read_bytes()
+            tex_count = struct.unpack_from('<I', blob, 4)[0]
+            swatch = build.get('material_swatch') or {}
+            if swatch:
+                # SWATCH MODE (FINDINGS 9H.100).  The repaint targets a named texture hash INSIDE a
+                # material SET, so the FIRST thin-hash entry is not the one that changed - the
+                # find_entry_value() check below would read a different swatch and refuse a correct
+                # build.  Prove instead that every texture this bundle ships is referenced by the
+                # material blob, which is what "its textures are in the package" actually means.
+                missing = [p for p, h in sorted(shipped_tex.items())
+                           if struct.pack('<Q', h) not in blob]
+                if missing:
+                    print('materials: REFUSING - %s does not reference every shipped texture:\n'
+                          '             %s\n'
+                          '          Set build.material_no_remap to false so build_materials.py\n'
+                          '          repoints the swatch entries at the shipped maps.'
+                          % (res['path'], '\n             '.join(missing)))
+                    return 1
+                for slot, old in sorted(swatch.items()):
+                    print('materials: %-14s %-11s repainted swatch 0x%016x'
+                          % (res['path'], slot, int(str(old), 16)))
+                continue
+            bad = []
+            for slot, thin in (('diffuse_map', DIFFUSE_THIN), ('normal_map', NORMAL_THIN)):
+                tex_hash, where = find_entry_value(blob, thin, tex_count)
+                if tex_hash is None:
+                    continue
+                if tex_hash not in by_name:
+                    bad.append('%s -> 0x%016x (not a resource in this bundle)' % (slot, tex_hash))
+            if bad:
+                print('materials: REFUSING - %s binds textures this package does not ship:\n'
+                      '             %s\n'
+                      '          A material whose textures are missing draws magenta exactly like a\n'
+                      '          material that does not resolve, which is the trap this guard exists\n'
+                      '          for (FINDINGS 9H.89).  Set build.material_no_remap to false so\n'
+                      '          build_materials.py repoints the entries at the shipped maps.'
+                      % (res['path'], '\n             '.join(bad)))
+                return 1
+            for slot, thin in (('diffuse_map', DIFFUSE_THIN), ('normal_map', NORMAL_THIN)):
+                tex_hash, _w = find_entry_value(blob, thin, tex_count)
+                if tex_hash is not None:
+                    print('materials: %-14s %-11s binds %s' % (res['path'], slot, by_name[tex_hash]))
 
     # -- 3. level -------------------------------------------------------------
     cmd = [sys.executable, HERE / 'level_from_glb.py', glb, skeleton, level_out, '--scratch']
@@ -680,6 +831,15 @@ def main() -> int:
                                             # a scene whose flat meshes vote the wrong way otherwise
                                             # detects a different frame from the one the units were
                                             # built in, and every rotation comes out flipped.
+    for unit, mat in sorted((build.get('unit_materials') or {}).items()):
+        cmd += ['--unit-material', '%s=%s' % (unit, mat)]
+    # WHICH UNITS THIS BUILD ACTUALLY BUILT.  The level writer used to infer "ours" from corpus
+    # membership, and a native path missing from that cache was therefore treated as OURS and given
+    # our material.  Measured: the dragon jaw's two records carried 0xa7303f91a211e285 while its NATIVE
+    # unit names `m_caves_dragon_bones` (thin 0x7e367da6) - our material registers 0xc8957b79, so the
+    # lookup failed and the jaw drew magenta.  Passing the built set removes the inference entirely.
+    for p in built_paths:
+        cmd += ['--built-unit', p]
     if build.get('default_material'):
         cmd += ['--default-material', str(build['default_material'])]
     if args.spawn_at:

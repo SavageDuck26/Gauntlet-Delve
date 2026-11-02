@@ -53,6 +53,8 @@ import json
 import numpy as np
 import math
 import struct
+
+from bundle_tools import murmur_hash64      # the resource name hash (footer binding)
 import sys
 from pathlib import Path
 
@@ -410,10 +412,21 @@ def main():
         return 1
     glb, template = Path(argv[0]), Path(argv[1])
     mapping, out_dir, frame, duplicate_meshes = {}, None, 'auto', True
-    dev = False                            # --dev-units: group by the dev key (9H.52)
+    dev = '--dev-units' in argv[2:]        # --dev-units: group by the dev key (9H.52)
+    # ^ PRE-SCANNED, NOT SET WHEN THE FLAG IS REACHED.  --dev-units comes LAST on the command line
+    # build_level_mod writes, but the `BASE=UNIT` positionals are parsed FIRST - so setting `dev` at
+    # the flag left key_of() still on base_name() while the mapping was built, and `Plank.001`,
+    # `Plank.002` ... all became `Plank`.  Every plank unit path then pointed at the group `Plank` and
+    # shipped LIB_Plank's 124-vertex mesh: measured, plank_001..004 were byte-identical (md5
+    # eca4dea3ac) while the GLB held 124/226/159/224/226/163/117/165.  THE AUTHOR'S RULE: a `LIB_`
+    # object is ALWAYS its own unit, so the numeric suffix must not merge them.
     templates, physics_by_base, templates_by_base = {}, {}, {}
     collider_edits = {}                    # BASE -> {'scale': k, 'type': n}, --collider-edit (9H.46)
     offsets_out, collider_shift_on = None, True
+    bind_material = {}          # BASE -> material resource path (--bind-material)
+    mesh_material = None        # --material-name: the name written into the MESH BLOCK
+
+
     def key_of(name: str) -> str:
         """This CLI's key for a kind: VERBATIM under --dev-units, else base_name.
 
@@ -433,6 +446,21 @@ def main():
             out_dir = Path(a.split('=', 1)[1])
         elif a == '--no-duplicate-meshes':
             duplicate_meshes = False
+        elif a.startswith('--material-name='):
+            # THE MESH BLOCK'S OWN MATERIAL STRING IS WHAT THE RENDERER RESOLVES (FINDINGS
+            # 9H.85): every custom unit has been naming a Blender label ('m_standing_plank'),
+            # which is not a resource - hence magenta on the custom content only, while the
+            # game's own units (their own real names) draw normally.
+            mesh_material = a.split('=', 1)[1].strip()
+        elif a.startswith('--bind-material='):
+            # THE MATERIAL BINDS THROUGH THE UNIT'S 32-BYTE FOOTER, not the level record
+            # (FINDINGS 16.2, root cause #3).  footer = 04 00 00 00 | 12 zeros |
+            # u64 material name hash | 8 zeros, so the hash goes at unit[-16:-8].
+            spec_ = a.split('=', 1)[1]
+            if '=' not in spec_:
+                raise SystemExit('--bind-material wants BASE=MATERIAL')
+            b_, m_ = spec_.split('=', 1)
+            bind_material[b_.strip()] = m_.strip()
         elif a == '--no-collider-shift':
             collider_shift_on = False
         elif a.startswith('--offsets='):
@@ -587,6 +615,19 @@ def main():
             print('%-16s    %d LIB_ node(s) for this kind (%s) - the first one supplies the mesh'
                   % ('', len(libs), ', '.join(n.get('name', '') for n in libs[:4])))
         src_node = libs[0] if libs else nodes[0]
+        # THE MESH BLOCK NAMES THE GLB MATERIAL THE OBJECT WEARS (FINDINGS 9H.86).  Only custom
+        # units came out magenta while the game's own drew fine, so the name in the mesh block is
+        # what gets resolved - and this builder was writing 'm_<object name>', a label that is not
+        # a resource.  The author's Blender materials carry the game's own names, so pass them
+        # through and let the screening test say which resolve.
+        glb_mat_name = None
+        try:
+            _prim = (js['meshes'][src_node['mesh']].get('primitives') or [{}])[0]
+            _mi = _prim.get('material')
+            if _mi is not None:
+                glb_mat_name = (js.get('materials') or [])[_mi].get('name')
+        except Exception:
+            glb_mat_name = None
         src = js['meshes'][src_node['mesh']]
         # A UNIT IS ONE MESH, AND NOT EVERY NODE OF A KIND IS REALLY AN INSTANCE OF IT (2026-10-20).
         # Nodes that carry a DIFFERENT mesh than the one this unit is built from will be drawn with
@@ -615,7 +656,7 @@ def main():
             idx += [k + off for k in i]
             prim_sizes.append('%d+%d' % (len(p), len(i) // 3))
         mesh = {
-            'name': 'm_%s' % base.lower().replace(' ', '_'),
+            'name': mesh_material or glb_mat_name or ('m_%s' % base.lower().replace(' ', '_')),
             'positions': np.array(rotate_x(pos, deg), dtype=np.float32),
             'normals': np.array(rotate_x(nrm, deg), dtype=np.float32),
             'uvs': np.array(uv, dtype=np.float32),
@@ -659,6 +700,21 @@ def main():
             assert len(unit) == before, 'a collider edit changed the unit length'
             print('%-16s    collider: %s  (blob edited in place, unit still %d B)'
                   % (base, ', '.join('%s=%s' % kv for kv in sorted(ops.items())), len(unit)))
+        bind = bind_material.get(base) or bind_material.get(base_name(base))
+        if bind:
+            # THE FOOTER IS THE BINDING, exactly as in the crane's WORKING unit - whose last 32 bytes
+            # are `01 00 00 00 | len | "materials/m_crane_custom"`.  Our walkable template keeps a
+            # different footer SHAPE (06 00 00 00 | 07 00 00 00 | 12 zeros | u64 | 8 zeros), so the
+            # equivalent lever for it is the u64 at [-16:-8] - and it must name a `materials/<name>`
+            # resource, which is the form the crane's material lives at (FINDINGS 9H.87).
+            blob = bytearray(unit)
+            old_hash = struct.unpack_from('<Q', blob, len(blob) - 16)[0]
+            new_hash = murmur_hash64(bind)
+            struct.pack_into('<Q', blob, len(blob) - 16, new_hash)
+            unit = bytes(blob)
+            assert struct.unpack_from('<Q', unit, len(unit) - 16)[0] == new_hash
+            print('%-16s    footer material hash: 0x%016x -> 0x%016x  (%s)'
+                  % (base, old_hash, new_hash, bind))
         fname.write_bytes(unit)
         print('%-16s -> %-44s %2d placement(s)  %d verts  %d tris  %d bytes  '
               '(%d mesh block(s), %d primitive(s): %s)'

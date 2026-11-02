@@ -382,6 +382,9 @@ def load_names() -> Dict[str, List[str]]:
 # scripts/build_own_units.py and FINDINGS 9H.28.  These take priority over the game's own
 # name index, because a node named `Floor` is the author's unit and not a game one.
 OWN_UNITS: Dict[str, str] = {}
+# Units this build ACTUALLY built (--built-unit).  Empty means "not told", and the ownership test falls
+# back to the shipped-corpus cache.  See the --built-unit help for why inference was wrong.
+BUILT_UNITS: set = set()
 
 
 def lib_master_bases(js) -> set:
@@ -1158,7 +1161,8 @@ def write_scratch(placed, out: Path, skeleton: Path, shading: Optional[str] = No
                   ruler_kinds: Optional[List[str]] = None,
                   spawn_at: Optional[Tuple[float, float, float]] = None,
                   unit_offsets: Optional[Dict[str, list]] = None,
-                  default_material: Optional[str] = None) -> int:
+                  default_material: Optional[str] = None,
+                  unit_materials: Optional[Dict[str, str]] = None) -> int:
     """Build a level that is ONLY our content, and say what went into it."""
     paths = unit_paths()
     corpus = shipped_material_map()
@@ -1190,6 +1194,22 @@ def write_scratch(placed, out: Path, skeleton: Path, shading: Optional[str] = No
     # absent.  `--default-material UNIT` borrows that shipped unit's material for every such kind, so
     # the geometry can actually be judged.
     default_mat = None
+    unit_materials = unit_materials or {}
+    # WHICH UNITS ARE OURS (FINDINGS 9H.91).  A `*` in --unit-material means "every unit THIS BUILD
+    # generated", not "every placement": the piece also places the game's own props (dragon skull,
+    # bones, ribcage), and pointing those at our material both destroys the look they already had and
+    # tells you nothing - they rendered correctly with their own materials before.  `--own-unit` is not
+    # the test, because a native unit is passed the same way (its entry simply has no template, so
+    # nothing is built); what separates them is the CORPUS - a unit some shipped level already places
+    # is the game's, and one it never places is ours.
+    # WHICH PLACEMENTS MAY TAKE OUR MATERIAL.  When the build tells us which units it actually built,
+    # that set IS the answer - no inference.  The old corpus test (`p not in corpus`) treated any native
+    # path missing from that cache as ours, which is how the dragon jaw's records came to carry our
+    # material while its native unit names m_caves_dragon_bones: the lookup then failed and it drew
+    # magenta next to bones that were fine.
+    own_paths = set(BUILT_UNITS) if BUILT_UNITS else \
+        {p for p in OWN_UNITS.values() if p not in corpus}
+
     if default_material:
         default_mat = corpus.get(default_material)
         if default_mat is None:
@@ -1198,7 +1218,18 @@ def write_scratch(placed, out: Path, skeleton: Path, shading: Optional[str] = No
             print('  material: kinds with no shipped entry borrow %s (%s)' % (default_material, default_mat))
 
     def record(p, i):
-        mat = corpus.get(p['unit'])
+        # A UNIT'S OWN MATERIAL WINS (FINDINGS 9H.82).  `--unit-material UNIT=MATERIAL` points a kind at
+        # a material built from the author's maps; the shipped-corpus lookup only knows materials for
+        # units a shipped level already places, which is why our geometry drew in the magenta.
+        # THE KEY IS THE UNIT RESOURCE PATH, NOT THE AUTHOR'S OBJECT NAME (FINDINGS 9H.90).  The earlier
+        # attempt keyed this by `standing_plank`, while `p['unit']` is
+        # `units/custom/duckomp_room/standing_plank`, so the override never applied and the test that
+        # "proved" a material override does not work was testing nothing.  `*` applies to every kind,
+        # which is what a one-material mod actually wants.
+        own_mat = unit_materials.get(p['unit'])
+        if own_mat is None and p['unit'] in own_paths:
+            own_mat = unit_materials.get('*')
+        mat = ('0x%016x' % murmur64(own_mat)) if own_mat else corpus.get(p['unit'])
         if mat is None:
             mat = default_mat or ('0x%016x' % 0)   # 0 means "no override" - never a NULL lookup
             unknown[p['unit']] = unknown.get(p['unit'], 0) + 1
@@ -1250,6 +1281,23 @@ def write_scratch(placed, out: Path, skeleton: Path, shading: Optional[str] = No
 
     for i, p in enumerate(placed):
         records.append(record(p, i))
+
+    # SAY WHO GOT WHICH MATERIAL.  This is the line that would have caught the `*` regression the
+    # moment it was written: with a wildcard every placement took our material, including the game's
+    # own props, which had been rendering correctly with theirs (FINDINGS 9H.91).
+    if unit_materials:
+        ours = [r['material_hash'] for p, r in zip(placed, records) if p['unit'] in own_paths]
+        theirs = [r['material_hash'] for p, r in zip(placed, records) if p['unit'] not in own_paths]
+        def _dist(hs):
+            tally: Dict[str, int] = {}
+            for h in hs:
+                tally[h] = tally.get(h, 0) + 1
+            return ', '.join('%s x%d' % (h, c) for h, c in
+                             sorted(tally.items(), key=lambda kv: -kv[1])[:4])
+        print('  material: %d of OUR placement(s) -> %s' % (len(ours), _dist(ours) or '-'))
+        if theirs:
+            print('  material: %d NATIVE placement(s) keep their own -> %s'
+                  % (len(theirs), _dist(theirs)))
 
     # SAY WHAT THE ROTATIONS CAME OUT AS.  A level of units with no rotation at all is the
     # common case, and the one that cannot expose a branch bug - so when there ARE rotations,
@@ -1679,7 +1727,8 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
           spawn_at_node: Optional[str] = None,
           quilt_cull: Optional[Tuple[float, float, float]] = None,
           quilt_origin: Optional[Tuple[float, float]] = None,
-          default_material: Optional[str] = None) -> int:
+          default_material: Optional[str] = None,
+          unit_materials: Optional[Dict[str, str]] = None) -> int:
     js = read_glb(glb)
     by_base = load_names()
     # DEV UNIT KEYS (FINDINGS 9H.52): only LIB_ kinds instance; every other mesh node is its own
@@ -2114,7 +2163,7 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
                              spawn=spawn, skydome=with_skydome,
                              ruler_kinds=RULER_KINDS if ruler else None,
                              spawn_at=spawn_at, unit_offsets=unit_offsets,
-                             default_material=default_material)
+                             default_material=default_material, unit_materials=unit_materials)
 
     data = decode_level((body or donor).read_bytes())
     before = data['entity_count']
@@ -2601,6 +2650,16 @@ def main() -> int:
                          'that share a name by accident never render as one of them. Names that '
                          'overlap without a master are flagged. Pair it with build_level_mod.py '
                          '--dev-units, which generates the matching unit list and paths.')
+    ap.add_argument('--unit-material', action='append', default=[], metavar='UNIT=MATERIAL',
+                    help='point one unit kind at its own material resource (repeatable); beats the '
+                         'shipped-corpus lookup and --default-material')
+    ap.add_argument('--built-unit', action='append', default=[], metavar='UNIT',
+                    help='a unit resource this build ACTUALLY built. The set decides which placements '
+                         'may take ours: anything else is a native unit and keeps its own material. '
+                         'Without it the writer infers ownership from the shipped-corpus cache, and a '
+                         'native path missing from that cache was given our material - which is how '
+                         'the dragon jaw went magenta (its native unit names m_caves_dragon_bones, '
+                         'thin 0x7e367da6, while our material registers 0xc8957b79).')
     ap.add_argument('--default-material', default=None, metavar='UNIT',
                     help="borrow this shipped unit's material for every kind the shipped corpus has "
                          'never placed - those otherwise draw in the missing-material magenta')
@@ -2705,6 +2764,14 @@ def main() -> int:
               % (len(rotation_fix),
                  ' - e.g. %s' % ', '.join('%s %s' % (k.split('/')[-1], [round(v, 4) for v in rotation_fix[k]])
                                           for k in sorted(rotation_fix)[:2])))
+    unit_materials = {}
+    for item in a.unit_material:
+        if '=' not in item:
+            print('--unit-material wants UNIT=MATERIAL, not %r' % item)
+            return 2
+        u, m = item.split('=', 1)
+        unit_materials[u.strip()] = m.strip()
+    BUILT_UNITS.update(x.strip() for x in a.built_unit if x.strip())
     quilt_origin = None
     if a.quilt_origin:
         try:
@@ -2728,7 +2795,8 @@ def main() -> int:
                  a.dev_units, a.own_only, a.placements_frame,
                  spawn_at_node=a.spawn_at_node,
                  quilt_cull=quilt_cull,
-                 quilt_origin=quilt_origin, default_material=a.default_material)
+                 quilt_origin=quilt_origin, default_material=a.default_material,
+                 unit_materials=unit_materials)
 
 
 if __name__ == '__main__':

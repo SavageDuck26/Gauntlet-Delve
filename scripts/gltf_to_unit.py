@@ -138,12 +138,16 @@ def _build_vertex_buffer(positions: np.ndarray,
 
 
 def _compute_bbox(positions: np.ndarray) -> Tuple[float, ...]:
-    """Return (min_x, min_y, min_z, max_x, max_y, max_z, extra) for a bbox."""
+    """Return (min_x, min_y, min_z, max_x, max_y, max_z, radius) for a bbox.
+
+    THE LAST WORD IS THE FULL DIAGONAL, not the half-diagonal (FINDINGS 9H.97).  A shipped
+    floor block has min (0,0,0), max (8,8,0) and 11.3137 there, which is norm(max - min);
+    this used to write norm(max - centre) = half that, i.e. a bounding sphere too small to
+    contain the mesh it describes.
+    """
     mn = positions.min(axis=0)
     mx = positions.max(axis=0)
-    # extra field: Stingray stores the bounding sphere radius here (approx)
-    center = (mn + mx) * 0.5
-    radius = float(np.linalg.norm(mx - center))
+    radius = float(np.linalg.norm(mx - mn))
     return (float(mn[0]), float(mn[1]), float(mn[2]),
             float(mx[0]), float(mx[1]), float(mx[2]),
             radius)
@@ -218,8 +222,14 @@ def _build_mesh_block(positions: np.ndarray,
     out += idx_bytes
 
     # ---- SHAPES (one shape covering all indices) ----
+    # THE THIRD WORD IS A TRIANGLE COUNT, NOT AN INDEX COUNT (FINDINGS 9H.97).  Measured on shipped
+    # units: `0x115530e5ba448e08` has 9,258 indices = 3,086 triangles and its shape word says 3,086;
+    # the crypt floor has 24 indices = 8 triangles and says 8.  This writer put the INDEX count there,
+    # so every unit this toolkit ever built declared three times the triangles it had - the draw call
+    # ran off the end of a 16-bit index buffer, and a mesh whose submesh bounds do not fit its
+    # geometry is exactly the kind of thing the renderer refuses and draws with its error material.
     out += struct.pack('<I', 1)           # shape_count
-    out += struct.pack('<IIII', 0, 0, total_index_count, 0)
+    out += struct.pack('<IIII', 0, 0, total_index_count // 3, 0)
 
     # ---- BOUNDING BOX (7 floats) ----
     bbox = _compute_bbox(positions)
