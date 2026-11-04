@@ -173,6 +173,58 @@ def baked_reflection(obj, local_matrix, at_world):
 
 
 
+def bake_curve_hosts(patterns):
+    """Turn matching CURVE hosts into MESH objects before the glTF export.
+
+    The glTF exporter writes no node for a CURVE object, even with export_apply, so a geometry-nodes
+    curve whose evaluated result is a real mesh (quilt_test `Chains Middle`: 6,720 verts) arrives as
+    a warning and the chain is missing.  Baking the EVALUATED mesh preserves what Blender shows,
+    including the curve's mirror and its realised geometry-nodes instances.  The original curve is
+    removed only from this in-memory export, never from the .blend.
+
+    `patterns` are name substrings; the build config sends `Chain`, so the plank curves keep their
+    per-instance realisation and the chains become complete mesh units.
+    """
+    if not patterns:
+        return 0
+    dg = bpy.context.evaluated_depsgraph_get()
+    made = 0
+    for obj in list(bpy.data.objects):
+        if obj.type != 'CURVE':
+            continue
+        if not any(p.lower() in obj.name.lower() for p in patterns):
+            continue
+        eo = obj.evaluated_get(dg)
+        try:
+            mesh = bpy.data.meshes.new_from_object(eo, depsgraph=dg)
+        except Exception:
+            try:
+                tmp = eo.to_mesh()
+                mesh = tmp.copy()
+                eo.to_mesh_clear()
+            except Exception:
+                continue
+        if mesh is None or not len(mesh.vertices) or not len(mesh.polygons):
+            if mesh is not None:
+                bpy.data.meshes.remove(mesh)
+            continue
+        if not mesh.materials and obj.data is not None:
+            for mat in obj.data.materials:
+                if mat is not None:
+                    mesh.materials.append(mat)
+        new = bpy.data.objects.new(obj.name + '_baked', mesh)
+        new.matrix_world = obj.matrix_world.copy()
+        for coll in obj.users_collection:
+            coll.objects.link(new)
+        name = obj.name
+        bpy.data.objects.remove(obj, do_unlink=True)
+        new.name = name
+        made += 1
+    if made:
+        bpy.context.view_layer.update()
+    return made
+
+
 def realize_instances():
     """Make the evaluated OBJECT INSTANCES real, so the exporter writes them (FINDINGS 9H.54).
 
@@ -234,6 +286,27 @@ def realize_instances():
         obj = src.copy()                        # shares the DATA and keeps the modifiers
         obj.name = '%s_inst' % src.name
         obj['gauntlet_instance_of'] = src.name  # so it is NOT mistaken for a master (see tag_units)
+        # AN ARRAY/GN HOST'S COPY MUST BE A LEAF PLACEMENT.  The wall objects use a
+        # geometry-nodes `Array` modifier whose output is instances.  unrealize_geometry_instances
+        # turns those into depsgraph instances, so this loop creates the array elements as copies of
+        # the HOST; but keeping the host's instance-producing modifier makes each copy emit
+        # instances-only too, and the glTF exporter writes it with NO MESH.  Remove just that
+        # modifier from the COPY (never from the .blend), leaving its source mesh as the placement.
+        # A host that scatters a DIFFERENT source has src is not host, so that source's own
+        # modifiers are left alone (e.g. the plank instances).
+        stripped = 0
+        if src is host and src.type == 'MESH':
+            for m in list(obj.modifiers):
+                if (m.type == 'NODES' and m.node_group is not None
+                        and any(n.bl_idname == 'GeometryNodeInstanceOnPoints'
+                                for n in m.node_group.nodes)):
+                    obj.modifiers.remove(m)
+                    stripped += 1
+        if stripped:
+            # This copy is a REAL PLACEMENT of the host's own mesh (the Array elements),
+            # not a duplicate of a curve host.  The level must keep it; the curve-host
+            # copies have no mesh and remain skipped by the old rule.
+            obj['gauntlet_instance_content'] = True
         if src.type == 'CURVE':
             # A CURVE HOST'S OWN REALISED COPY IS SCAFFOLDING (FINDINGS 9H.73): the curve exists to
             # scatter its instances, so neither it nor a copy of it is part of the level.  The
@@ -441,6 +514,10 @@ def tag_units():
     for o in bpy.data.objects:
         if o.type != 'MESH' or o.data is None:
             continue
+        if o.name.startswith('NAV_'):
+            # NAV_ meshes are collision proxies consumed by blender_nav_map.py, not visual units.
+            o['gauntlet_nav'] = True
+            continue
         if o.name[:4].upper() == 'LIB_':
             # EVERY LIB_ OBJECT IS ITS OWN UNIT, whether or not it shares mesh data with another one.
             key = lib_own_key(o.name)
@@ -459,6 +536,12 @@ def tag_units():
 def main():
     argv = sys.argv
     out = argv[argv.index('--') + 1] if '--' in argv else 'export.glb'
+    bake_patterns = []
+    for i, arg in enumerate(argv):
+        if arg == '--bake-curves' and i + 1 < len(argv):
+            bake_patterns += [p.strip() for p in argv[i + 1].split(',') if p.strip()]
+        elif arg.startswith('--bake-curves='):
+            bake_patterns += [p.strip() for p in arg.split('=', 1)[1].split(',') if p.strip()]
     props = {p.identifier for p in bpy.ops.export_scene.gltf.get_rna_type().properties}
     kwargs = {k: v for k, v in WANT.items() if k in props}
     if '--no-apply' in argv and 'export_apply' in kwargs:
@@ -468,6 +551,11 @@ def main():
     dropped = sorted(set(WANT) - set(kwargs))
     if dropped:
         log('this Blender does not know: %s' % ', '.join(dropped))
+    if bake_patterns:
+        baked = bake_curve_hosts(bake_patterns)
+        if baked:
+            log('baked %d curve host(s) to mesh (%s) - the glTF exporter cannot write curve geometry'
+                % (baked, ', '.join(bake_patterns)))
     if '--no-unrealize' not in argv:
         unrealize_geometry_instances()
     if '--no-realize' not in argv:
@@ -530,4 +618,5 @@ def main():
         log('  object needs fixing in Blender.')
 
 
-main()
+if __name__ == '__main__':
+    main()

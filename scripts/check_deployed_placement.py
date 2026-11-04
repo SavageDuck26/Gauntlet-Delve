@@ -21,13 +21,20 @@ plus the vector the engine applies has to land on the authored node, and the uni
 has to equal the GLB's mesh.  Without the file a shifted level reports a mismatch of exactly that
 vector, which is the tool telling the truth.
 
+A BBOX COLLIDER adds a second deliberate difference (FINDINGS 9H.114): the record scale is the
+authored scale times M, and the unit mesh is pre-scaled by 1/M.  Pass
+`--collision-scales <the build's collision_scales.json>` and both halves are measured through M;
+without it, boxed kinds report exactly those factors as errors.
+
 usage: check_deployed_placement.py <deployed level> <glb> [<unit file>=<base name> ...]
                                    [--unit-offsets <unit_offsets.json>]
+                                   [--collision-scales <collision_scales.json>]
 """
 from __future__ import annotations
 
 import json
 import math
+import re
 import struct
 import sys
 from pathlib import Path
@@ -36,7 +43,29 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 from resource_tools.level_tools import quat_from_record_vector       # noqa: E402
-from level_from_glb import base_name, quat_rotate                    # noqa: E402
+from level_from_glb import quat_rotate, strip_cbb                    # noqa: E402
+
+
+def norm_base(name: str) -> str:
+    """A GLB/build base with only conventions off - Blender's NUMBERED names stay.
+
+    The exporter tags instances `LIB_Plank.001_cbb_inst.002_mirror`, while the build key is
+    `Plank.001_mirror`; the offsets and collision-factor maps are keyed by the latter.  `.001` is
+    an IDENTITY here - `Plank.001` .. `Plank.011` are separate units with their own meshes and
+    collision factors - so unlike `base_name()` this must NOT remove the numeric suffix.  Only the
+    exporter's `_inst` decoration, `_cbb`, the `LIB_` prefix and the mirror axis are conventions.
+    """
+    b = name
+    if b[:4].upper() == 'LIB_':
+        b = b[4:]
+    b = strip_cbb(b)
+    if '#' in b:
+        b = b.rsplit('#', 1)[0]
+    # `_inst`, `_inst.001`, `_inst_mirror`: the exporter's instance decoration, not identity.
+    b = re.sub(r'_inst(?:\.\d+)?(?=_|$)', '', b)
+    # A mirror is baked as _mirror_x / _mirror_y / _mirror_xy; the build key is _mirror.
+    b = re.sub(r'(_mirror)_(?:x|y|xy)$', r'\1', b)
+    return b
 
 
 def read_glb(path: Path):
@@ -146,7 +175,6 @@ def main() -> int:
             return 1
         offsets_file = Path(rest[i + 1])
         rest = rest[:i] + rest[i + 2:]
-    own = [a.split('=') for a in rest]                  # <unit file>=<base name>
     offsets = {}
     if offsets_file:
         raw = json.loads(offsets_file.read_text())
@@ -155,12 +183,43 @@ def main() -> int:
               'the same vector, so it is added here before comparing (FINDINGS 9H.41)'
               % (len(offsets), offsets_file.name))
 
+    # BBOX COLLISION FACTORS (FINDINGS 9H.114): the record scale is the authored scale times M,
+    # and the unit mesh is pre-scaled by 1/M.  This file carries M by unit kind.
+    factors = {}
+    if '--collision-scales' in rest:
+        i = rest.index('--collision-scales')
+        if i + 1 >= len(rest):
+            print('--collision-scales wants a file')
+            return 1
+        scales_file = Path(rest[i + 1])
+        raw = json.loads(scales_file.read_text())
+        factors = (raw.get('bases') or {}) if isinstance(raw, dict) else {}
+        rest = rest[:i] + rest[i + 2:]
+        print('collision factors: %d unit kind(s) from %s - the record scale is authored*M and '
+              'the unit mesh is pre-scaled by 1/M (FINDINGS 9H.114)'
+              % (len(factors), scales_file.name))
+
+    own = [a.split('=') for a in rest]                  # <unit file>=<base name>
+
+    def factor_for(name: str):
+        """M for a GLB node/base, resolving the `_inst` / `_mirror_x` conventions."""
+        b = norm_base(name)
+        if b in factors:
+            return factors[b]
+        for suffix, repl in (('_mirror_xy', '_mirror'), ('_mirror_x', '_mirror'),
+                             ('_mirror_y', '_mirror')):
+            if b.endswith(suffix):
+                cand = b[:-len(suffix)] + repl
+                if cand in factors:
+                    return factors[cand]
+        return [1.0, 1.0, 1.0]
+
     js, bin0 = read_glb(glb)
     nodes = {}
     for node in js['nodes']:
         if 'mesh' not in node:
             continue
-        base = base_name(node.get('name', ''))
+        base = norm_base(node.get('name', ''))
         nodes.setdefault(base, []).append((node.get('name'),
                                            node.get('translation', [0, 0, 0]),
                                            node.get('rotation', [0, 0, 0, 1]),
@@ -182,15 +241,18 @@ def main() -> int:
         for group in nodes.values():
             for name, t, nq, s in group:
                 pt = apply(RX90, t)
-                d = offsets.get(base_name(name))
+                d = offsets.get(norm_base(name))
                 if d:
                     # the placement was moved back by this vector; the engine applies the record's
                     # rotation and the placement's scale to it, so the authored node is the record
                     # PLUS it - subtract to bring the authored point into the file's frame.
                     # The scale is the node's IN THE ENGINE FRAME: y and z swap, the same
-                    # permutation the mesh's vertices get (FINDINGS 9H.44).
+                    # permutation the mesh's vertices get (FINDINGS 9H.44).  A bbox collider
+                    # multiplies that record scale by M (9H.114), so M goes on here too.
                     sx, sy, sz = s
-                    w = quat_rotate(q_engine, (d[0] * sx, d[1] * sz, d[2] * sy))
+                    m = factor_for(name)
+                    w = quat_rotate(q_engine, (d[0] * sx * m[0], d[1] * sz * m[1],
+                                               d[2] * sy * m[2]))
                     pt = [pt[k] - w[k] for k in range(3)]
                 d_ = sum((pt[k] - pos[k]) ** 2 for k in range(3)) ** 0.5
                 if d_ < best_d:
@@ -214,18 +276,22 @@ def main() -> int:
             print('   %s is missing' % upath)
             continue
         count, vc, stride, verts = unit_mesh_vertices(upath)
-        if base not in nodes:
+        nb = norm_base(base)
+        if nb not in nodes:
             print('   %-16s no GLB node named %s' % (base, base))
             continue
+        base = nb
         name = nodes[base][0][0]
         node = [nd for nd in js['nodes'] if nd.get('name') == name][0]
         prim = js['meshes'][node['mesh']]['primitives'][0]
         src = accessor(js, bin0, prim['attributes']['POSITION'], 3)
         worst_v = 0.0
         d = offsets.get(base, [0.0, 0.0, 0.0])
+        m = factor_for(base)
         for i in range(min(len(src), vc)):
             want = apply(RX90, src[i])
-            want = [want[k] + d[k] for k in range(3)]      # the collider shift (9H.41)
+            want = [want[k] / m[k] for k in range(3)]        # the bbox pre-scale (9H.114)
+            want = [want[k] + d[k] for k in range(3)]        # the collider shift (9H.41)
             got = verts[i]
             worst_v = max(worst_v, max(abs(want[k] - got[k]) for k in range(3)))
         print('   %-16s %5d verts, stride %d : worst vertex error %.6f%s%s'

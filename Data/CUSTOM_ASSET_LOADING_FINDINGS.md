@@ -482,7 +482,7 @@ exporter bakes the reflection into a private mesh and flips its normals, then pl
 the record keeps a positive scale. One reflected variant per MODEL (30 variants, not one per instance).
 An X+Y mirror is a rotation (determinant +1), so it needs no variant at all.
 
-### 11.4 Collision is the TEMPLATE'S TRAILER, and the floor is what works
+### 11.4 Collision is the TEMPLATE'S TRAILER, and bounding boxes work
 
 A mesh carries no collision. Every unit wears the physics blob of the native template it was spliced
 into, and the build reads that blob back out of the file it just wrote:
@@ -497,22 +497,94 @@ do not swap a quilt kind onto the pillar template. What makes the author's own p
 asset they came from is therefore NOT the unit role, and it is not the mesh either (measured:
 `LIB_Plank` carries no properties, modifiers, children, vertex groups or collider objects at all).
 
+**The trailer map itself was corrected on 2026-11-02 (FINDINGS 9H.114).**  It is a sequence of
+sections, and the physics byte array is the SECOND one: its size is at trailer+4 and its bytes start at
+**trailer+8**, not +16.  The 32-bit keys inside compiled data are `murmur64(name) >> 32`, which names
+the collision directly - the 8x8 floor templates carry `static` + `default` + `floor`; the pillar
+carries `static` + `stone` + `wall`.  The measured collider law is still
+
+    half_extents = COMPILED_HULL_extents / 2 * placement_scale + 0.025
+
+and the hull is not always the render mesh: it equals it for the 8x8 floor (4.025, 4.025, 0.025,
+exact) but is compressed for the pillar (0.679 x 0.760 x 2.92 at scale 1 vs mesh 1.01 x 1.09 x 3.02).
+Use `scripts/unit_physics.py <unit>` to see a trailer's blob, actor table and named hashes before
+choosing a template or writing a collider.
+
+**CONFIRMED IN GAME 2026-11-02; `_cbb` RULE 2026-11-03.**  The bbox route is working.  Since the
+2026-11-03 author convention, **only a master marked `_cbb` gets a bounding box**; the marker is
+stripped from the unit path and covers the numbered/mirrored/`_inst`/bake variants, and a
+`collision_boxes` entry for an unmarked kind is ignored.  The 2026-11-03 quilt build boxed **52
+kinds / 166 placements** (24 planks + 4 wood supports on the floor patch, `"z": "top"`; 24 standing
+planks on `crypt_wall_2c`, `0x049c1255ed663e67`, a 4 x 1.16 x 6.00 vertical wall, via
+`templates_by_kind`); its level places 363 units.  The author reports the planks walkable, the wood
+supports colliding and the standing planks colliding; that confirmation is from 2026-11-02, and the
+big 2026-11-03 scene is built/deployed but not separately reported.  **As of 9H.121 unmarked generated
+props use a native 0-byte physics template and are non-colliding; `Double Chain` and
+`Double Chain_mirror` read back `physics 0 B`.  Explicit floor/terrain units keep their walkable
+templates, and marked `_cbb` families use the centered 248 B box.**  The cave torches are native as
+of 9H.116 and are not built or shipped.  The
+full recipe is `model_tests/LEVEL_GLB_WORKFLOW.md` section 10 and FINDINGS 9H.114/9H.115.  This is
+still a **box** route; authored collision geometry (`_fc`) remains the compiled-hull writer.  As of
+9H.120 the quilt no longer shifts the mesh onto the template box; the unit keeps its GLB origin and
+the level uses the instance transform directly.  See §11.7.
+
+**RUNTIME ROUTE (2026-11-03, 9H.132).**  The template/bbox route above is no longer the only
+route: `scripts/collision_map.py` splits `_walkable` meshes into 4-vertex planes and turns
+`_cbb` objects into their own bboxes, and `CollisionAuthoring` spawns the result with
+`PhysicsWorld.spawn_box`.  It needs no unit, blob, record-scale multiplier or material.  The
+quilt config ships it OFF (`build.collision.mode: none`) because the current level uses the
+NAV proxies; enabling it means disabling `build.nav`.  Limits: `spawn_box` takes no rotation
+(world AABB; 90-degree yaw exact, slopes/45-degree boxes marked `aabb_approx`), a trapezoid
+needs `--slice N` and eventually the blob writer.  See `Data/COLLISION_AUTHORING_RESEARCH.md`
+and FINDINGS 9H.132.
+
+
+
+**9H.116 follow-up (2026-11-03).**  The chain now ships its own packed `2K Medieval Metal 1`
+basecolor: `dump_textures.py` decides `LIB_` objects by the unit map (custom chain included, native
+torch excluded), `build_materials.py` clones the native `props/d01_crypt/chains_var01` chain shader
+per texture set and patches its diffuse hash, and the chain unit carries `m_chains` +
+`materials/duckomp_chain`.  The cave torches are native `props/d01_caves/torch_fire_caveboss`
+(`0xf2aa86687d20d49d`), 9 level records with **material 0** (the engine uses the torch's own
+material), no shipped unit.  The quilt uses `cull_fill_x`: x 1.142456 fills the 64-unit four-cell length (the authored hall is
+56 units), y 1.000000 (the cross-section is exactly 16), so the final content is 64.00 x 16.00 x
+15.16.  The low wall row is inside the cell and both wall rows are native, including `_mirror_y`;
+`cull_root_fill` (y 1.4190, a 42% cross-axis shear) is still retired.  See 9H.116-9H.120.
+
+**9H.117 native game walls.**  The updated blend adds 11 `LIB_caverock_wall_*` masters and 21
+instances.  They map natively to `blocks/d01_caves/walls/<base>` with no template; the build ships no
+wall units/textures/materials, the level has 28 wall records at material 0 with the game colliders,
+and the two placed kinds are `caverock_wall_4c` (14) and `caverock_wall_low_4c` (14).  The other nine
+masters are palette orphans until copied into the piece.  The latest walls include the low row that sits 1.371 outside the cull box, so
+`quilt.keep_outside` keeps those native copies and `fill_x` clamps y to 0.853740; the post-build
+content is 64 x 16 with all 14 + 14 wall copies and all 184 chains (the clamp only ever shrinks; a
+narrow piece keeps y 1.0).
+
 ### 11.5 Instancing: realise the scatter, and the scatter must pick
 
 `blender_export_glb.py` unrealises/realises geometry-nodes instances so each becomes a placement of its
-own model - currently **65 instances realised and 31 instance mirrors**. A scatter whose
+own model - the 2026-11-03 quilt export realises **125 instances**. A scatter whose
 `Instance on Points` has `Pick Instance=True` with an unlinked `Instance Index` puts EVERY instance on
 child 0; the author fixed that in the `.blend`, and the export now spreads across `LIB_caves_bone_02`
 (22), `LIB_caves_bone_01` (14), the eleven planks (5-7 each), `Wood` (8) and `LIB_Topside` (5).
 The ribcage is recognised as a native prop (`props/d01_caves/caves_bone_ribcage_01`, 7 placements, not
 built and not shipped), as are the bones and the dragon jaw.
 
+**Geometry-nodes `Array` (2026-11-03).**  The wall objects use a modifier named `Array` whose output
+is `Instance on Points`.  `realize_instances()` used to copy the host with that modifier still on it;
+each copy then emitted instances-only and the glTF exporter wrote it with **NO MESH**, so the level
+skipped it.  A host copy now has the `GeometryNodeInstanceOnPoints` modifier removed and carries
+`gauntlet_instance_content`; `level_from_glb.py` keeps marked copies instead of treating every
+non-`LIB_` instance as a duplicate curve host.  The 28 wall records (14 full + 14 low) are those
+array elements.
+
 ### 11.6 Open items
 
-- **Mirror north-south offset (9H.113).** The export is provably exact - 30 mirrored/base pairs, world
-  AABB centres, `dy = dz = 0.000`. In the LEVEL the base/mirror records pair by identical scale and sit
-  ~4 units apart in y (`-4.119, -4.076, -3.600`) with z and scale exact. That is the author's "just a
-  little off on the north-south"; the stage that moves y is not yet named.
+- **Mirror north-south offset - RESOLVED (9H.120).** The offset came from the collider-shift vector,
+  not the GLB: `build_own_units.py` moved each mesh onto its template box and the level subtracted
+  that vector through the record rotation/scale.  `normalize_unit_origins: true` removes the shift
+  entirely; the level now copies the GLB instance transform relative to `LEVEL_ROOT`.  Every
+  base/mirror plank visual centre in the final build is at y = 8.159.
 - **Per-instance materials.** One swatch name is the lookup key, so a per-surface material means one
   novel swatch + material + footer per surface. Deferred.
 - **Stale units.** `scripts/arena_mod/units/` keeps files from earlier naming (`ribcage_node58.unit`,
@@ -522,4 +594,136 @@ built and not shipped), as are the bones and the dragon jaw.
   with MinHook crashes at startup - the trampoline cannot be built for a function that begins `83 ec 24`
   (a 3-byte instruction) and execution lands at `0x00C500C4`. The loader ships the probe DISABLED
   (`[MaterialProbe] Enabled=0`) and defaults to off. Do not enable it without verifying the trampoline.
+
+### 11.7 Final placement model (2026-11-03): normalize the units, copy the instances
+
+The author's rule: the `.blend -> .glb` stage owns the final instance map, with all modifiers applied
+and transforms normalized from `LEVEL_ROOT`; the `.glb -> .level` stage places every instance exactly
+where the GLB says, relative to that root.  Do not reconstruct offsets in the level.
+
+    exporter : realises every array/mirror/scatter instance; each is a mesh node under the shared
+               unit key.  A host copy is stripped of its instance-producing Nodes modifier and tagged
+               `gauntlet_instance_content`.
+    units    : `build.normalize_unit_origins: true` -> `build_own_units.py --no-collider-shift`.
+               Shared .unit meshes keep the GLB object's own origin; `unit_offsets.json` is empty.
+    level    : `level_from_glb.py` maps each final node to a unit and copies its root-relative
+               transform.  No collider-offset subtraction, no quaternion-offset correction, no
+               second pass after the grid.  `snap_level_to_grid` only applies the declared cell
+               normalization about `LEVEL_ROOT`.
+    result   : 400 records = 398 placements + 2 of ours; 364 custom, 36 native; 14 + 14 wall records;
+               55 shared custom units; `fill_x` x 1.142456, y 1.0; content 64 x 16 x 15.36.
+               `check_deployed_bundle.py` OK; planks base/mirror both centre at y = 8.159.
+
+Collision note: the physics trailer is still the shared template's collider.  Its mesh is no longer
+shifted onto the template box.  If a collider needs alignment, fix the unit/template origin pairing;
+never reintroduce a rotated level-side offset vector.
+
+### 11.8 Collision policy experiment (2026-11-03): REVERTED after spinning
+
+The first attempt at "no collision by default + centered boxes" was **reverted**.  It caused the
+author's "everything was spinning" report.
+
+The mistake was the template identities, not the direct-placement path:
+
+- `0x1b63bd09ba803c1a.unit` is **`lights/light`** - 0 B physics, but a light/flow unit.
+- `0xfc2f67ef94fc1556.unit` is
+  **`characters/orc_juggernaut/abilities/orc_juggernaut_thrown_weapon`** - an ability/thrown-weapon
+  unit with a 248 B actor/flow trailer.  Putting that on the planks explains the spinning.
+
+The known-good templates were restored and the bundle redeployed at 05:18:42.
+
+Next test is deliberately one variable at a time:
+
+1. Keep `templates.none` on the known-good floor template and switch only marked plank/support/
+   standing kinds to `props/d01_caves/plank_thick` (`0x71a65a5ff7ddc7e9`; mesh 1, blob 80, centered
+   bbox, `static/default/wall`, no ability flow).  If the spinning stops, the ability template was
+   the sole cause.
+2. Only then test one neutral no-physics candidate for `templates.none`.  **BOTH CANDIDATES IN THIS
+   LIST WERE REJECTED LATER:** `pile_small` leaked pickup/gold flow (9H.130), and `weapon03` is
+   skeletal - section-1 count 1 - and crashed the quilt at `0x28452E` (9H.131).  Do not use
+   `lights/light`, `light_proxies`, `skydome`, `pile_small` or `weapon03` as generic templates.
+
+The current deployed build uses a locally stripped floor template; see 11.10 and FINDINGS 9H.131.
+
+### 11.9 NAV_ collision proxies (2026-11-03)
+
+Author convention:
+
+- `NAV_*` objects are collision/walking authoring, not visual content.
+- `NAV_*_walkable` is a one-sided walkable surface.
+- every other `NAV_*` object gets a collision hitbox fitted to its mesh.
+
+`scripts/blender_nav_map.py` runs in Blender, evaluates the NAV meshes with modifiers, and writes
+`build/nav_instances.json`:
+
+- each polygon of a walkable NAV mesh becomes one native
+  `gameobjects/level_editor/invisible_walkable` plane, scaled and rotated to that polygon;
+- each connected component of any other NAV mesh becomes one native
+  `gameobjects/level_editor/unwalkable` box, fitted to its world AABB.
+
+The NAV meshes stay in the GLB as authoring geometry but are excluded from the visual unit map and
+from the normal placement loop.  `build_level_mod.py` generates the map and passes `--nav-map` to
+`level_from_glb.py`, which appends the native collision records.
+
+The first NAV build produced **14 placements** (8 walkable planes, 6 blocker boxes), making the
+level **414 records = 364 custom + 50 native**.  `check_deployed_bundle.py` passed.  The native
+`invisible_walkable` uses `m_collision_area`; the native `unwalkable` mesh carries `lambert1`, so
+verify that the blockers are visually hidden in game before adopting them permanently.
+
+**RESOURCE-RESIDENCY FIX (9H.124).**  The first NAV build referenced the level-editor units by their
+native paths; the quilt crashed on load with a read at 0x80, while other levels were unaffected.
+The level-editor units are not guaranteed to be resident in the caves module.  The build now copies
+the exact `invisible_walkable.unit` and `unwalkable.unit` bytes into our unit directory, adds them as
+resources, and the NAV map references `units/custom/duckomp_room/nav_walkable` and `nav_blocker`.
+The level references those collision units from our bundle, but **that still crashed** (9H.125):
+resource presence was necessary, not sufficient.  The 414-record build had both NAV units with
+mesh_count 1 and bundle verification OK (8,101,938 bytes, 05:56:38); the global footer-material
+pass skipped the two NAV files, so `cmp` against the native units was byte-for-byte exact.
+
+**EDITOR-ONLY UNIT CONTRACT (9H.125).**  The copied NAV resources still crashed.  The second
+crash is `0xC0000005`, read at `0x34`, RVA `0x270266`, instruction `mov edx,[esi+0x34]` inside
+`FUN_00670190`: the third argument, the per-unit **material manager**, is NULL.  `invisible_walkable`
+and `unwalkable` are level-editor authoring units with `m_collision_area` / `lambert1`, not normal
+renderable props; native levels do not place them as ordinary units.  Shipping their bytes fixes
+resource lookup but not their loader contract.  The NAV block was removed and the last bootable
+build deployed (400 records, 06:13:11).  For proxies, build **normal custom units** with a native
+collision trailer (e.g. `caverock_floor_4c_4c` / `plank_thick`) and a resident material.  A true
+triangle-mesh collider needs a blob writer/compiler: the collision body is a 24-byte preamble plus
+a variable shape stream (28-byte records only for primitive templates), and complex blobs such as
+`chest_locked` are not `24 + 28*count`.  The runtime Lua API exposes `spawn_box`, `spawn_sphere`
+and `spawn_plane`, but no triangle-mesh spawn.
+
+### 11.10 A real zero-collision template, and the 08:28 animation crash (2026-11-03, 9H.131)
+
+The 08:28 quilt crashed on load at `0x28452E`, not at the editor-unit material fault:
+
+    exception 0xC0000005 at 0068452e  RVA 0x0028452E
+    access    read at 00000000
+    #0  0068452e  push dword [esi]        <- esi = DAT_007b4e6c = NULL
+
+The decompiled path is `FUN_0045ac30` -> `FUN_00428b90` -> `FUN_00685f40` -> constructor
+`FUN_006844b0`.  `FUN_0045ac30` takes that branch only when `[unit_resource + 0x168] != 0`;
+that is the skeleton/animation flag, and the constructor immediately dereferences
+`DAT_007b4e6c`, the `"animation_blender"` singleton.  `equipment/elf/weapon03` has trailer
+**section-1 count 1**, so it is skeletal.  `pile_small` is also section-1 = 1.  The 9H.130
+neutral-template check only looked at the blob and the actor table, so it missed this.
+
+A neutral no-collision template now needs all three:
+
+- section-1 count 0 (static; no skeleton/animation),
+- physics blob 0 B and actor table 0,
+- no gameobject/flow behaviour (pickup, light, door, spawner, etc.).
+
+`scripts/arena_mod/templates/nocollision.unit` is made from the static floor by the corrected
+`build_own_units.py:strip_physics()`.  The old strip read the blob at `trailer+16` and an actor
+count at `+12`; the verified layout is blob at `+8` and actor count at `+8+blob_size`.  It now
+removes the whole blob (size -> 0, the state of the shipped zero-physics units), removes the
+actor entries together with the count, and rewrites both the ASCII nav word and its thin hash to
+`ignore`.  It refuses a section-1 != 0 template, and `load_template()` refuses one for every
+custom unit, so this crash cannot return through a future template swap.
+
+Deployed 09:05:01: 414 records (378 custom + 36 native), all 55 generated visual units read
+section-1 0 / physics 0 B / actors 0 / nav `ignore`.  The only custom colliders are the two NAV
+proxy placements (walkable 80 B / 2 shapes, blocker 108 B / 3 shapes); 36 native records keep
+their native trailers.  Bundle 8,080,406 B, `check_deployed_bundle.py` OK.
 

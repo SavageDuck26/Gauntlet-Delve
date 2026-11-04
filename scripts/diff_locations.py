@@ -165,7 +165,8 @@ def report(rows, top, grid=None):
         r['lp'] = [r['lv']['p'][k] / r['lv']['n'] for k in range(3)]
     if grid and grid.get('scale'):
         sx, sy = (float(v) for v in grid['scale'])
-        dx, dy = (float(v) for v in (grid.get('snap') or [0.0, 0.0]))
+        _snap = grid.get('snap') or [0.0, 0.0, 0.0]
+        dx, dy = float(_snap[0]), float(_snap[1])
         print("expect : level = (scene %+.3f, %+.3f) * (%.6f, %.6f)   <- the build's own snap and "
               "scale" % (dx, dy, sx, sy))
     else:

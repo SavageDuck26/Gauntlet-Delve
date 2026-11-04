@@ -15,6 +15,7 @@ image is plugged into (Base Color -> diffuse_map, Normal -> normal_map, ...) rat
 material's arbitrary node name.
 """
 import json
+import re
 import sys
 
 import bpy
@@ -39,9 +40,11 @@ SLOTS = {
 }
 
 # ONLY NON-NATIVE GEOMETRY GETS MATERIALS (author, 2026-11-01): the game's own materials are DEV
-# HELPERS, dressed into the scene to judge scale and look, and must not be packed or shipped.  A
-# `LIB_` object is a library copy of a game asset (and its instances resolve to a native unit path),
-# so its materials are excluded - a name rule here, plus the unit map when one is available.
+# HELPERS, dressed into the scene to judge scale and look, and must not be packed or shipped.  The
+# decision is the UNIT MAP, not the name: `LIB_` is the master-copy convention and the author's own
+# chain is `LIB_Double Chain`, so excluding every LIB_ object dropped the chain's packed metal maps
+# (2026-11-03).  A name that resolves to props/ blocks/ gameobjects/ ... is native; a custom unit
+# (the chain, the planks, the water) is not, whatever its prefix.
 import json as _json
 import os as _os
 NATIVE_UNITS = ('props/', 'blocks/', 'gameobjects/', 'characters/', 'environments/', 'lights/');
@@ -51,9 +54,11 @@ except Exception:
     unit_map = {}
 
 def is_native(name: str) -> bool:
-    if name.strip().upper().startswith('LIB_') or 'throwaway' in name.lower():
+    if 'throwaway' in name.lower():
         return True
-    unit = unit_map.get(name)
+    base = name[4:] if name.strip().upper().startswith('LIB_') else name
+    base = re.sub(r'(?i)_cbb(?=_|$)', '', base)
+    unit = unit_map.get(name) or unit_map.get(base)
     return bool(unit) and unit.startswith(NATIVE_UNITS)
 
 users = {}          # image name -> {'materials': set, 'objects': set, 'slots': set}

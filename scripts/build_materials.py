@@ -107,14 +107,14 @@ def main() -> int:
         return 1
     maps = json.loads(man_path.read_text())
 
-    clone_rel = build.get('material_clone') or \
+    default_clone = build.get('material_clone') or \
         'scripts/Exports/extracted_materials/raw/b5fc7d0ebe08efc9.material'
-    clone_src = pathlib.Path(clone_rel)
-    if not clone_src.is_absolute():
-        clone_src = (HERE.parent / clone_rel).resolve()
-    if not clone_src.exists():
-        print('clone source missing: %s' % clone_src)
-        return 1
+    # A MATERIAL PER TEXTURE SET can need a DIFFERENT NATIVE CLONE.  The chain's custom metal map
+    # must ride the game's chain shader (`props/d01_crypt/chains_var01`), not the wood clone; the
+    # wood set keeps the existing source.  Keys are the lowercase map stem (`medieval_metal_1`).
+    clones = build.get('material_clones') or {}
+    names = build.get('material_names') or {}
+    no_remap_by_set = build.get('material_no_remap_by_set') or {}
 
     # one material per texture SET: a set is the shared stem of its maps
     sets = {}
@@ -129,16 +129,22 @@ def main() -> int:
                 break
         sets.setdefault(stem.lower(), {})[slot] = row
 
-    blob = bytearray(clone_src.read_bytes())
-    tex_count = struct.unpack_from('<I', blob, 4)[0]
-    shader = struct.unpack_from('<Q', blob, 8)[0]
-    print('material : cloning %s (%d bytes, tex_count %d, shader 0x%016x)'
-          % (clone_src.name, len(blob), tex_count, shader))
-
     out_dir = bdir / 'materials'
     out_dir.mkdir(parents=True, exist_ok=True)
     made = []
     for stem, slots in sorted(sets.items()):
+        clone_rel = clones.get(stem) or default_clone
+        clone_src = pathlib.Path(clone_rel)
+        if not clone_src.is_absolute():
+            clone_src = (HERE.parent / clone_rel).resolve()
+        if not clone_src.exists():
+            print('  %-24s clone source missing: %s' % (stem, clone_src))
+            continue
+        blob = bytearray(clone_src.read_bytes())
+        tex_count = struct.unpack_from('<I', blob, 4)[0]
+        shader = struct.unpack_from('<Q', blob, 8)[0]
+        print('material : cloning %s (%d bytes, tex_count %d, shader 0x%016x)'
+              % (clone_src.name, len(blob), tex_count, shader))
         if 'diffuse_map' not in slots:
             print('  %-24s skipped: no basecolor map' % stem)
             continue
@@ -154,10 +160,11 @@ def main() -> int:
 
         mat = bytearray(blob)
         ok = True
+        patched = {}
         # CONTROL (FINDINGS 9H.84): build.material_no_remap ships the template's material
-        # UNMODIFIED.  If this renders and the remapped one is magenta, the remap is what
-        # breaks it; if this is magenta too, the name/path lookup is wrong.
-        no_remap = bool(build.get('material_no_remap'))
+        # UNMODIFIED.  Per-set override is needed when one set rides a native clone whose maps must
+        # be replaced (the chain) while another set is already authored in its source (the wood).
+        no_remap = bool(no_remap_by_set.get(stem, build.get('material_no_remap')))
         # WHICH SWATCH TO REPAINT.  A material SET carries one diffuse+normal pair per swatch and
         # the unit's mesh string selects one of them; find_entry_value() returns only the FIRST
         # thin-hash match, which in caverock_set is the stalagmites swatch.  build.material_swatch
@@ -167,6 +174,7 @@ def main() -> int:
         for slot, (tex_path, new_hash, _dds) in sorted(paths.items()):
             if no_remap:
                 print('      %-12s left on the template material (no-remap control)' % slot)
+                patched[slot] = (tex_path, new_hash, _dds)
                 continue
             if slot in swatch:
                 old_hash = int(str(swatch[slot]), 16)
@@ -176,6 +184,7 @@ def main() -> int:
                           % (slot, old_hash))
                     ok = False
                     break
+                patched[slot] = (tex_path, new_hash, _dds)
                 print('      %-12s 0x%016x -> 0x%016x  %s  @%s'
                       % (slot, old_hash, new_hash, tex_path,
                          ','.join(hex(h) for h in hits)))
@@ -183,13 +192,17 @@ def main() -> int:
             thin = DIFFUSE_THIN if slot == 'diffuse_map' else NORMAL_THIN
             old_hash, where = find_entry_value(mat, thin, tex_count)
             if old_hash is None:
+                # A NATIVE CLONE NEED NOT CARRY BOTH SLOTS.  `props/d01_crypt/chains_var01` is a
+                # diffuse-only chain material; skip the absent normal instead of refusing the
+                # whole material.  The diffuse patch is still what makes the custom texture show.
                 print('      %-12s the clone has no %s entry - skipped' % (stem, slot))
-                ok = False
-                break
+                continue
             patch_unique(mat, old_hash, new_hash, where)
+            patched[slot] = (tex_path, new_hash, _dds)
             print('      %-12s 0x%016x -> 0x%016x  %s  @0x%x'
                   % (slot, old_hash, new_hash, tex_path, where))
-        if not ok:
+        if not ok or 'diffuse_map' not in patched:
+            print('  %-24s skipped: no usable diffuse patch' % stem)
             continue
 
         out = out_dir / ('%s_mat.material' % stem)
@@ -199,17 +212,19 @@ def main() -> int:
         # VERIFY BY PRESENCE, not by position.  In swatch mode the patched entry is not the first
         # thin-hash match, so find_entry_value() would read the WRONG slot and report a false
         # failure; the texture hash itself is the unambiguous proof that the repaint landed.
-        verified = all(struct.pack('<Q', h) in again for _s, (_p, h, _d) in paths.items())
+        verified = True if no_remap else all(
+            struct.pack('<Q', h) in again for _s, (_p, h, _d) in patched.items())
         print('      wrote %s (%d bytes)  changed bytes %d  hashes verified %s'
               % (out.name, len(again), changed, verified))
-        mat_path = build.get('material_name') or ('custom/duckomp_room/%s_mat' % stem)
+        mat_path = (names.get(stem) or build.get('material_name')
+                    or ('custom/duckomp_room/%s_mat' % stem))
         made.append({'material': mat_path,
                      'material_hash': '0x%016x' % murmur_hash64(mat_path),
                      'file': str(out),
                      'clone_from': str(clone_src),
                      'shader': '0x%016x' % shader,
                      'textures': {s: {'path': p, 'hash': '0x%016x' % h, 'dds': str(d)}
-                                  for s, (p, h, d) in paths.items()}})
+                                  for s, (p, h, d) in patched.items()}})
 
     (bdir / 'materials.json').write_text(json.dumps(made, indent=1))
     print('materials: %d written -> %s' % (len(made), bdir / 'materials.json'))

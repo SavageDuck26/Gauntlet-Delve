@@ -28,7 +28,7 @@ file (a regenerable cache and a set of reference images).
 | --- | --- |
 | `FINDINGS.txt` | the master document - every format finding, in order (the research log) |
 | `LEVEL_RECORD_LAYOUT.md` | **the authoritative `.level` unit-record field map** - the 72-byte record, which fields belong to which unit, the engine addresses behind it, how to check a level against the engine, and the traps (FINDINGS 9H.36) |
-| `CUSTOM_ASSET_LOADING_FINDINGS.md` | the in-game-proven custom unit / material / texture recipe |
+| `CUSTOM_ASSET_LOADING_FINDINGS.md` | the in-game-proven custom unit / material / texture recipe, plus the working bounding-box collision route (§11.4) and the final direct-instance placement model (§11.7, FINDINGS 9H.120), the reverted collision-template experiment plus the isolated next-test plan (§11.8, FINDINGS 9H.121-9H.122), the NAV_ proxy collision map, the editor-unit crash, the collision-authoring/Ghidra research (§11.9, FINDINGS 9H.123-9H.126, `COLLISION_AUTHORING_RESEARCH.md`), and the 08:28 animation crash plus the corrected zero-collision `strip:` template (§11.10, FINDINGS 9H.131) |
 | `DEP/` | archived, superseded modding docs - see [`DEP/README.md`](DEP/README.md) |
 
 ## Local-only (on disk, never published)

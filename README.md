@@ -50,10 +50,23 @@ Gauntlet-Reverse-Engineering/
   (every tool, grouped by purpose).
 - **Findings / current state**: `Data/FINDINGS.txt` (#17 history;
   #18 = state of play; #44-48 = the level grammar and the atlas/chain levers).
+  The latest quilt placement model is **9H.120**: shared `.unit` meshes keep their
+  GLB origins, and `.glb -> .level` copies each instance transform relative to
+  `LEVEL_ROOT` with no collider-offset reconstruction.
 - **Data index**: [`Data/README.md`](Data/README.md) - which files are canonical
   sources and which are derived from them.
 
-## Notes
+## Custom collision (2026-11-03)
+
+The author's model is now geometry, not templates: `scripts/collision_map.py` splits
+`_walkable` meshes into 4-vertex planes (thin boxes on their visible tops) and turns `_cbb`
+objects into their own bounding boxes; `build_collision_map.py` writes a Lua manifest and
+`GauntletModLoader/mods/functions/CollisionAuthoring` spawns it with
+`PhysicsWorld.spawn_box`.  The binding signatures, the offline proofs (NAV staircase, 136
+`_cbb` boxes), the probe that settles the argument order/filter in game, and the limits
+(no rotation in `spawn_box`, trapezoids need slicing or the blob writer) are in FINDINGS
+9H.132 and `Data/COLLISION_AUTHORING_RESEARCH.md`.
+
 
 - `scripts/` is a **flat module directory** - the `.py` tools import each other by
   module name, so keep them together in one folder.

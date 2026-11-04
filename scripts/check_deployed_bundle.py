@@ -164,7 +164,7 @@ def main() -> int:
         names = _load_names()
         doc = decode_level(tmp, names)
         count = doc['unit_table']['count']
-        records = _decode_units(data, doc['unit_table']['offset'], count, 64)
+        records = _decode_units(data, doc['unit_table']['offset'], count, count)
         placed: dict[str, int] = {}
         native_ok: list[str] = []      # placements the GAME resolves by name (9H.51)
         for rec in records:
