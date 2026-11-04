@@ -18374,4 +18374,8 @@ REBUILD: 468 records (466 placements + 2 of ours), 1 unit-data pointer, level 39
 content is 64.00 × 16.00 × 15.36 = 1.00 × 4.00 cells (unchanged); the marker volume reaches 1
 unit past the cell, which the grid report now ignores because the unit carries data.
 
+See `Data/CAMERA_NODES.md` for the authoring/rebuild/verify contract: the record and unit-data
+layout, the probe and `--camera-map` usage, the safe `--glb <copy>` build, the verification
+snippet, and the single-marker clamp limitation.
+
 
