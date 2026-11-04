@@ -18418,3 +18418,40 @@ md5 2966202fa6c93cd9984f21ae2bbbf981, 64 resources, `check_deployed_bundle.py` O
 record is one of the 539 and its data pointer/list still parse inside the unit-data area.
 
 
+9H.145 THE OUTER LOW WALL MUST NOT DRIVE THE QUILT SCALE, AND ITS MIRROR MUST BE KEPT (2026-11-04)
+
+The 04:19/04:29 scene adds `caverock_wall_low_2c.001`: an INSTANCE host of
+`LIB_caverock_wall_low_2c` whose NODES array realises four rows at x 57.37 (east) and whose MIRROR
+realises the four west rows at x -1.045.  The floor/walkable ends at x 56 and the cell is 64 units
+wide; the low wall is a DECORATIVE OUTER wall 1.37 beyond the floor.
+
+The first build (9H.144, 541 records) treated it as ordinary content:
+  * `fill_x` became 64/57.37 = 1.1156 instead of 1.1429, so the floor and the FULL walls stopped at
+    62.47 rather than 64 - the reported "east side doesn't close" and the whole-level rescale;
+  * the cull kept the east rows (x 57.37 < 64) but dropped the west MIRROR rows (x -1.045 < 0), so
+    the array worked and its mirror was absent.
+
+FIX (config only - the scene does not need editing):
+  * `build.quilt.scale_ignore: ["blocks/d01_caves/walls/caverock_wall_low_2c"]` - the unit is
+    excluded from the auto-scale bounds AND the content report (snap_level_to_grid hashes each
+    `scale_ignore` path, skips those template hashes in both bounds loops), but it is still scaled
+    and placed with the level.  `fill_x` is back to 1.1429, the full walls/floor reach 64/0, and the
+    east side closes exactly as before;
+  * `build.quilt.keep_outside += "caverock_wall_low_2c"` - the west mirror rows, whose origin is
+    just outside the cull box but whose bodies sit at the piece edge, are kept instead of culled.
+
+The low wall now has 16 records: 8 east at 65.566 and 8 west at -1.195 (1.57 / 1.19 outside the
+64/0 cell, in front of the full walls that close the cell).  The array and the mirror are both in
+the level and the bundle (`blocks/d01_caves/walls/caverock_wall_low_2c x16`).
+
+REBUILD: 549 records (547 placements + 2 of ours), 46,800 B, md5
+f5e8608467dca99d341e96e3970808a3; `fill_x` 1.1429; content 64 x 16 x 15.36; camera record 546
+(pos [-0.789, 3.233, -2.005], scale [65.95, 10, 14.218], data pointer 41876); bundle 8,082,631 B,
+md5 df107254624deb14dc434e5a7d301b23, 64 resources, `check_deployed_bundle.py` OK.
+
+NOTE: the mirror nodes carry the NATIVE unit and a 180-degree yaw (q z +/-0.707), not a negative
+scale.  The records and placements are now present; if the west low wall still renders back-faced
+(the native low wall may be one-sided), the next fix is a mirrored custom unit or a negative record
+scale - that is a mesh/material question, not a culling one.
+
+

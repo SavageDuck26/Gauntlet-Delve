@@ -60,6 +60,7 @@ sys.path.insert(0, str(HERE))
 from level_from_glb import (base_name, dev_key_base, dev_kind_map,   # noqa: E402
                             dev_name_overlaps, dev_unit_tags, dev_unit_slug,
                             lib_master_bases, read_glb, to_engine_position)
+from bundle_tools import murmur_hash64                              # noqa: E402
 
 
 def run(cmd: list, label: str) -> bool:
@@ -133,6 +134,14 @@ def snap_level_to_grid(level_path, quilt, origin=None, grid_out=None):
     if not count:
         return
     table_end = 128 + count * 72
+    # UNITS THAT MUST NOT DRIVE THE AUTO-SCALE (2026-11-04).  A decorative low wall placed just
+    # outside the floor would otherwise become the content's x-extreme and shrink the hall: the
+    # `caverock_wall_low_2c` row sits at 57.37 while the floor ends at 56, so `fill_x` went from
+    # 1.1429 to 1.1156 and the full walls/floor stopped ~1.5 units short of the cell edge (the
+    # "east side doesn't close" report).  `quilt.scale_ignore` names FULL unit paths; their
+    # records are excluded from the scale bounds and the content report, but are still scaled and
+    # placed with the level (the wall keeps its position relative to the floor).
+    ignore_hashes = {murmur_hash64(str(n), 0) for n in (quilt.get('scale_ignore') or [])}
 
     def scale_slot(i):
         """Where unit i's three scale floats live.
@@ -151,6 +160,8 @@ def snap_level_to_grid(level_path, quilt, origin=None, grid_out=None):
     lo = [1e18] * 3
     hi = [-1e18] * 3
     for i in range(count):
+        if struct.unpack_from('<Q', blob, 128 + i * 72 + 0x20)[0] in ignore_hashes:
+            continue
         for k, off in enumerate((0x30, 0x34, 0x38)):
             v, = struct.unpack_from('<f', blob, 128 + i * 72 + off)
             lo[k] = min(lo[k], v)
@@ -300,6 +311,9 @@ def snap_level_to_grid(level_path, quilt, origin=None, grid_out=None):
     lo = [1e18] * 3
     hi = [-1e18] * 3
     for i in range(count):
+        # THE DECORATIVE OUTER WALLS DO NOT COUNT AS THE PIECE'S EXTENT (quilt.scale_ignore).
+        if struct.unpack_from('<Q', blob, 128 + i * 72 + 0x20)[0] in ignore_hashes:
+            continue
         # A unit with per-instance data is LOGIC, not visual content: the camera marker's volume
         # deliberately reaches a margin past the walkable so the party at the edge is still inside
         # it.  Counting it made the piece look like it overlapped its neighbours.
