@@ -659,9 +659,31 @@ def main() -> int:
         if not blend or not blend.exists():
             print('camera  : build.camera needs the .blend (%s)' % blend)
             return 1
+        # KEEP THE LAST ANCHOR IF THE SCENE NO LONGER HAS ONE (2026-11-04).  A scene save that
+        # drops NAV_camera_node would otherwise delete the deployed camera marker silently - the
+        # probe would emit {"nodes": []} and the level would lose the record.  The camera is an
+        # authoring decision, so preserve the previous map and SAY SO; to remove the marker,
+        # delete build/camera.json (or remove the build.camera block).
+        previous_camera = (camera_map_file.read_text()
+                           if camera_map_file.exists() else None)
         if not run([blender, '--background', blend, '--python', HERE / 'blender_camera_map.py',
                     '--', camera_map_file], 'camera map %s' % camera_map_file.name):
             return 1
+        try:
+            probed = json.loads(camera_map_file.read_text())
+        except Exception:
+            probed = {}
+        if not probed.get('nodes') and previous_camera:
+            try:
+                old = json.loads(previous_camera)
+            except Exception:
+                old = {}
+            if old.get('nodes'):
+                camera_map_file.write_text(previous_camera)
+                print('camera  : the .blend has no NAV_camera_* node - keeping the last %d '
+                      'anchor(s) from %s' % (len(old['nodes']), camera_map_file.name))
+                print('          (delete %s to drop the camera marker)'
+                      % camera_map_file.name)
 
     # -- 2. units -------------------------------------------------------------
     # PHYSICS BY ROLE: the config may name a template per role ("walkable", "collision", "none")

@@ -18379,3 +18379,42 @@ layout, the probe and `--camera-map` usage, the safe `--glb <copy>` build, the v
 snippet, and the single-marker clamp limitation.
 
 
+9H.144 caverock_wall_low_2c.001 IS A GAME ASSET: THE INSTANCE TAGS, NOT A CONFIG ENTRY (2026-11-04)
+
+The 04:19 blend adds `caverock_wall_low_2c.001`, a wall object that shares the mesh data of the
+`LIB_caverock_wall_low_2c` master (`mesh_000_shape_000.031`, data_users 2).  It is an INSTANCE host:
+its NODES + MIRROR modifiers realise four wall rows (z -4/-8/-12/-16) and their x/y/xy mirrors.
+
+  * `blender_export_glb.tag_units()` resolves the shared-data link, so every realised instance and
+    mirror carries `gauntlet_unit = caverock_wall_low_2c` (the host carries it too, plus
+    `gauntlet_master`; the host's mirrored object has mesh None and is skipped);
+  * the existing build.own_units entry
+    `{"base": "caverock_wall_low_2c", "unit": "blocks/d01_caves/walls/caverock_wall_low_2c"}`
+    (no template) therefore already covers the `.001` copy.  NO new config entry is needed, and the
+    build reports `kind caverock_wall_low_2c -> NATIVE ... (not built, not shipped)`;
+  * the level holds 8 native `caverock_wall_low_2c` records (material 0, so the native unit's own
+    material is used), and the bundle ships no `caverock_wall_low_2c` unit (grep on the manifest is
+    0).  The other 9 wall instances are the copies outside the 64x16 cull cell; the author can keep
+    them by adding `caverock_wall_low_2c` to `build.quilt.keep_outside` (the list already keeps
+    `caverock_wall_4c` / `caverock_wall_low_4c`).
+
+The same blend adds `NAV_Water Blocker_cbb` (+ x/y/xy mirrors); the collision map picks up the `_cbb`
+family as blockers, so the level's collision set now includes NAV_Water Blocker.
+
+THE CAMERA NODE WAS REMOVED FROM THE BLEND.  The 04:19 scene has no `NAV_camera_node` (the NAV
+collection is Planks / Rail x2 / Water).  A rebuild would have dropped the deployed camera marker,
+so `build_level_mod.py` now keeps the previous `build/camera.json` when the probe returns 0 anchors
+and logs `keeping the last N anchor(s)`; delete that file (or remove the `camera` block) to drop the
+marker.  The rebuilt level keeps the camera at record 538 (pos [-0.77, 3.233, -2.005], scale
+[64.375, 10, 14.218], data pointer 41268; `camera_marker=1`, `id=NAV_camera_node`).
+
+THE FRESH EXPORT.  The blend was re-exported (516 nodes vs 495 before the wall/water update; the
+realised wall instances and the WATER blockers account for the difference).  The camera probe reads
+the .blend, so 0 anchors is expected here; the fallback above applies.
+
+REBUILD: 541 level records (539 placements + 2 of ours), 46,128 B, md5
+eb40c18c68efbf2301613bb40f6faf35; `fill_x` 1.1156 (the wall widens the content); bundle 8,082,521 B,
+md5 2966202fa6c93cd9984f21ae2bbbf981, 64 resources, `check_deployed_bundle.py` OK.  The camera
+record is one of the 539 and its data pointer/list still parse inside the unit-data area.
+
+

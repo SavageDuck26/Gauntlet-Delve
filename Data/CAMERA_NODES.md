@@ -147,21 +147,21 @@ volume        = [cx-rx .. cx+rx, up_lo .. up_hi, cz-rz .. cz+rz]
 then converts the box to the engine frame and writes a native `room_marker` with
 `position = min`, `scale = size`, `rotation = identity`, `material = 0`.
 
-The resulting deployed volume (after the quilt's `fill_x` snap):
+The resulting deployed volume in the current build (`fill_x` 1.1156, after the quilt snap):
 
 | axis | range |
 | --- | --- |
-| x (east-west) | `-0.79 .. 65.16` |
+| x (east-west) | `-0.77 .. 63.61` |
 | y (north) | `3.23 .. 13.23` |
-| z (up) | `-2.00 .. 12.21` |
+| z (up) | `-2.01 .. 12.21` |
 
 The walk surface after the snap is `up 0 .. 3.48`, so the party is inside the volume and the marker
 is selected while it is on the piece.
 
-The 1-unit x/z margin deliberately lets the party at the very edge stay inside; it makes the
-invisible volume reach slightly past the 64×16 cell.  That is harmless (the marker has no mesh) and
-the grid's visual-bounds report ignores it because the unit **carries data** — a data-carrying unit
-is logic, not visible content.
+The 1-unit x/z margin deliberately lets the party at the very edge stay inside; it can make the
+invisible volume reach slightly past the 64×16 cell (here x starts at -0.77).  That is harmless (the
+marker has no mesh) and the grid's visual-bounds report ignores it because the unit **carries data**
+— a data-carrying unit is logic, not visible content.
 
 ## 4. The pipeline
 
@@ -219,6 +219,10 @@ The build config needs a `camera` block so `build_level_mod.py` runs the probe a
 
 The generated map is `scripts/arena_mod/build/camera.json`.
 
+If the probe finds no `NAV_camera*` (a scene save dropped the node), the build keeps the **previous**
+`camera.json` and prints `keeping the last N anchor(s)` instead of silently deleting the marker.
+Delete `build/camera.json` (or remove the `camera` block) to drop the camera from the level.
+
 ## 5. Building it
 
 ### 5.1 The safe command (the one used for the deployed build)
@@ -242,6 +246,12 @@ python3 scripts/build_level_mod.py scripts/arena_mod/quilt_test_mod.json \
 
 The build does the camera probe, the collision/unit/level stages, the `fill_x` snap (including the
 camera record), the bundle and `check_deployed_bundle.py`.
+
+This is the **camera-only** route.  When the visual scene itself changes (the 2026-11-04 04:19 blend
+added the `caverock_wall_low_2c.001` wall instances and `NAV_Water Blocker_cbb`), re-export normally:
+the build then reads the new GLB and the camera probe still supplies the anchor (or preserves the
+last one — see §4.3).  The 04:23 build did exactly that: 516 GLB nodes, 541 level records, the wall
+native and the camera marker kept.
 
 ### 5.2 When to use `--export` instead
 
@@ -292,24 +302,24 @@ for i, e in enumerate(d['entities']):
         print('   key 0x%08x type %d values %r' % (key, typ, vals))
 ```
 
-For the deployed build this prints:
+For the 04:23 deployed build (the wall update) this prints:
 
 ```
-465 pos [-0.7892903, 3.2331955, -2.0049326] scale [65.9502, 9.999997, 14.217658] data ptr 35720
+538 pos [-0.77, 3.2331955, -2.0049326] scale [64.375, 9.999997, 14.217658] data ptr 41268
    key 0xe6980d80 type 1 values [1]
    key 0xb0d09cc7 type 3 values [b'NAV_camera_node\x00']
 ```
 
-Current deployed numbers:
+Current deployed numbers (2026-11-04 04:23, `fill_x` 1.1156):
 
 | item | value |
 | --- | --- |
-| level records | **468** (466 placements + spawn/sky) |
-| level bytes | **39,996** |
-| level md5 | `8f0c5b376b1c897d39c3d4746952f8ad` |
+| level records | **541** (539 placements + spawn/sky) |
+| level bytes | **46,128** |
+| level md5 | `eb40c18c68efbf2301613bb40f6faf35` |
 | unit-data pointers | **1** (the camera) |
-| data area | pointer table `33848`, data `35720..35772`, metadata `35772` |
-| bundle | 8,085,356 B, md5 `4be34c806c0e2c32a4c9bab773455c87`, 65 resources |
+| data area | pointer table `39104`, data `41268..41320`, metadata `41320` |
+| bundle | 8,082,521 B, md5 `2966202fa6c93cd9984f21ae2bbbf981`, 64 resources |
 | verification | `check_deployed_bundle.py` **OK** |
 
 ## 7. Authoring more camera nodes / tuning the volume
@@ -339,6 +349,7 @@ Current deployed numbers:
 | symptom | check |
 | --- | --- |
 | the marker is in the level but the camera never changes | the volume must contain the party **including z**; print the marker AABB and compare with the spawn/walk-surface z.  A marker above the floor is inert. |
+| a scene save removed `NAV_camera_node` | the probe finds 0 anchors and the build keeps the last `build/camera.json` (it logs `keeping the last N anchor(s)`).  Delete that file, or remove the `camera` config block, to drop the marker. |
 | `grid : REFUSING - ... unit-data pointer(s) do not resolve` | the pointer table entry must be an absolute offset in `[table_end, u32[14])` and its list must parse; the validator in `snap_level_to_grid` prints the first bad entries. |
 | the build refuses `the .blend is NEWER than the GLB` | use the `--glb <copy>` route in §5.1, or `--export` if the visual scene really changed. |
 | the level rebuilds with different units / pieces moved | a full `--export` renumbered the realised instances; go back to the working GLB copy and the camera probe. |
@@ -357,8 +368,11 @@ Current deployed numbers:
 * **`scripts/level_from_glb.py`** — `CAMERA_MARKER_UNIT`, `encode_unit_properties`,
   `_node_world_aabb`, `_engine_aabb`, the `camera_nodes` / `camera_markers` block, and the
   `engine_frame` branch in `record()`.
-* **`scripts/build_level_mod.py`** — the `build.camera` step, the `--camera-map` pass-through, and
-  the pointer-table validator in `snap_level_to_grid`.
+* **`scripts/build_level_mod.py`** — the `build.camera` step (including the
+  keep-the-last-anchor fallback when the blend has no `NAV_camera*`), the `--camera-map`
+  pass-through, and the pointer-table validator in `snap_level_to_grid`.
 * **`scripts/blender_nav_map.py`** — the `NAV_camera*` collision exclusion.
-* **Commit `d733411`** — the implementation.
+* **FINDINGS 9H.144** — the 2026-11-04 04:23 wall/water update (the native
+  `caverock_wall_low_2c.001` mapping and the camera fallback).
+* **Commit `d733411`** — the camera implementation; **`de60cdf`** — this document.
 
