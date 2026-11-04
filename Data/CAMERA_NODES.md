@@ -250,11 +250,13 @@ camera record), the bundle and `check_deployed_bundle.py`.
 This is the **camera-only** route.  When the visual scene itself changes (the 2026-11-04 04:19 blend
 added the `caverock_wall_low_2c.001` wall instances and `NAV_Water Blocker_cbb`), re-export normally:
 the build then reads the new GLB and the camera probe still supplies the anchor (or preserves the
-last one — see §4.3).  The 05:24 build did exactly that from the 05:22 blend: the low wall is now
+last one — see §4.3).  The 05:34 build did exactly that from the 05:33 blend: the low wall is now
 two Array objects (`caverock_wall_low_2c.001` east and `.002` west), both tagged native; the outer
 low wall is excluded from the auto-scale (`quilt.scale_ignore`), its west instances are kept
 (`quilt.keep_outside`), and the GLB offset / rotation-scale fixes are disabled because the blend
-owns the mirror (9H.148 supersedes 9H.146/9H.147).  The camera marker was kept.
+owns the mirror (9H.148 supersedes 9H.146/9H.147).  The 05:33 blend also fixed `LEVEL_MIDPOINT`,
+which the NAV rail/water mirror modifiers use, so their collision proxies now mirror correctly
+(9H.149).  The camera marker was kept.
 
 ### 5.2 When to use `--export` instead
 
@@ -313,16 +315,16 @@ For the 05:24 deployed build (from the 05:22 blend) this prints:
    key 0xb0d09cc7 type 3 values [b'NAV_camera_node\x00']
 ```
 
-Current deployed numbers (2026-11-04 05:24, `fill_x` 1.1429):
+Current deployed numbers (2026-11-04 05:34, `fill_x` 1.1429):
 
 | item | value |
 | --- | --- |
 | level records | **543** (541 placements + spawn/sky) |
 | level bytes | **46,296** |
-| level md5 | `fb50aecbd7602148456c4b295fe539c9` |
+| level md5 | `c7ab6c8f3b7f793a650f7ef32ff724b0` |
 | unit-data pointers | **1** (the camera) |
 | data area | pointer table `39248`, data `41420..41472`, metadata `41472` |
-| bundle | 8,082,603 B, md5 `6b5a2292450801c7826b60da0c076d4b`, 64 resources |
+| bundle | 8,082,597 B, md5 `33eb00f8c6427788f34a352716a04f34`, 64 resources |
 | verification | `check_deployed_bundle.py` **OK** |
 
 ## 7. Authoring more camera nodes / tuning the volume
@@ -382,6 +384,8 @@ Current deployed numbers (2026-11-04 05:24, `fill_x` 1.1429):
 * **FINDINGS 9H.146/9H.147** — the superseded mirror attempts (array-rotation/negative-scale, then
   a GLB node position offset).
 * **FINDINGS 9H.148** — the 05:22 blend owns the mirror (`caverock_wall_low_2c.002` Array object);
-  the GLB offset is disabled, and the 05:24 build numbers are the current ones.
+  the GLB offset is disabled.
+* **FINDINGS 9H.149** — the 05:33 blend fixes `LEVEL_MIDPOINT` for the NAV mirror proxies, and the
+  05:34 build numbers are the current ones.
 * **Commit `d733411`** — the camera implementation; **`de60cdf`** — this document.
 

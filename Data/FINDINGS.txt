@@ -18538,3 +18538,18 @@ fb50aecbd7602148456c4b295fe539c9; fill_x 1.1429; camera record 540 (data pointer
 check_deployed_bundle.py OK.
 
 
+9H.149 THE LEVEL_MIDPOINT FIX: THE NAV MIRROR PROXIES FOLLOW IT (2026-11-04 05:33)
+
+The 05:22 blend's NAV mirror modifiers (`NAV_Rail Blocker_cbb`, `NAV_Rail Blocker_cbb.001`,
+`NAV_Water Blocker_cbb`) all use the `LEVEL_MIDPOINT` object as their mirror object.  That object
+was not actually at the middle of the piece, so every realized mirror instance of those collision
+proxies was offset.  The 05:33 blend fixes `LEVEL_MIDPOINT`; the exporter's `realize_mirrors` now
+places the mirrored NAV rail/water instances at the correct midpoint and the collision map's
+mirrored proxies follow.  The `.001`/`.002` low-wall Arrays are separate objects and are unchanged.
+
+REBUILD (`--export` from the 05:33 blend): 543 records (541 placements + 2), 46,296 B, md5
+c7ab6c8f3b7f793a650f7ef32ff724b0; fill_x 1.1429; low walls still 4 east at 65.566/north 4..16 and
+4 west at -1.566/north 12..0; camera fallback record 540 (data pointer 41420); bundle 8,082,597 B,
+md5 33eb00f8c6427788f34a352716a04f34, 64 resources, check_deployed_bundle.py OK.
+
+
