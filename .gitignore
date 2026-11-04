@@ -186,6 +186,12 @@ hashcracker/REMOTE-GPU.md
 # ---- Game-derived, local-only (kept on disk, never pushed) ---------------
 # the shipped Lua source tree, copied in for mining; not redistributed
 game-source/
+# 65 MB merged export produced by batch_export_glb.py.  The policy above already says
+# no .glb is tracked; this is the repo-root copy and it is regenerable from the game.
+export.glb
+# physics_catalogue.py's unit catalogue: 5.5 MB derived from 849 shipped .unit files.
+# Regenerate with `python3 scripts/physics_catalogue.py`; same rule as kind_materials.json.
+Data/physics_catalogue.json
 # locally-cached liveness probe results
 scripts/.liveness_cache/
 # level_from_glb.py's kind -> material table: a cache, not authored data - the tool

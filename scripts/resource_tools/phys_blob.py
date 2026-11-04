@@ -1,9 +1,18 @@
 #!/usr/bin/env python3
-"""A unit's physics blob: the compiled collision the engine reads (FINDINGS 9H.19/9H.38/9H.45).
+"""A unit's physics blob - HISTORICAL, SUPERSEDED BY scripts/unit_physics.py (2026-11-02).
 
-A unit's trailer is [16 bytes: {0, physics_size, 0, count}][physics blob][data table][32-byte footer],
-and the blob is the whole collision: the actors with their planes, triangles, spheres and convex
-masks.  Everything a unit collides with today comes from here verbatim, which is why a walkable tile
+*** TWO CORRECTIONS, BOTH MEASURED IN THE BINARY (FINDINGS 9H.114) ***
+  1. OFFSET.  The trailer is a sequence of sections: a u32 count at trailer+0, then the
+     byte array's size at +4 and its bytes at +8.  The blob starts at trailer+8, not +16.
+  2. ATTRIBUTION.  FUN_006f2fe0 - the source of FIELD_STRIDES and the "space formula"
+     below - decompiles to a CLOTH dumper ("Fabric", PxCloth, CollisionSpheres/Planes/
+     Triangles as *cloth colliders*).  It is NOT the unit actor serializer, so the field
+     strides and the triangle/plane encodings below are not established for a unit blob.
+  Treat every edit helper here as UNVERIFIED; use `scripts/unit_physics.py` to inspect a
+  trailer with the corrected map, and re-measure before writing a collider.
+
+A unit's trailer is [section 1 count][u32 physics_size][physics blob][data table][footer],
+and what a unit collides with comes from that blob verbatim, which is why a walkable tile
 whose faces the author deleted still presents the template's full 8x8 patch.
 
 WHAT IS PROVEN, AND FROM WHERE:
@@ -43,8 +52,9 @@ from __future__ import annotations
 import struct
 from typing import Dict, List, Tuple
 
-# The trailer's 16-byte header, then the blob, then the table and the footer.
-TRAILER_HEADER = 16
+# The trailer's section 1 count (4 B), then the byte array's size (4 B) and its bytes.
+# The blob starts at trailer+8 - see the offset-correction block below and FINDINGS 9H.114.
+TRAILER_HEADER = 8
 FOOTER = 32
 
 FIELD_STRIDES: Dict[str, int] = {
@@ -97,10 +107,23 @@ def blob_size(triangles: int, masks: int, spheres: int, planes: int, pairs: int)
 # crash (FINDINGS 9H.38.1.1) is exactly that.  Same length means the only thing that changes is the
 # collision - which is also why these edits are the safe half of the work.
 # ---------------------------------------------------------------------------------------------------
+# ---------------------------------------------------------------------------------------------------
+# OFFSET CORRECTION (2026-11-02, FINDINGS 9H.114).  The trailer is a sequence of sections:
+#
+#     trailer+0  section 1 count (0 on every floor template)
+#     trailer+4  section 2 size
+#     trailer+8  THE PHYSICS BLOB, `size` bytes
+#
+# so the blob starts at +8, NOT +16.  The earlier reading treated the section-1 count, the
+# size and the blob's first two words as a 16-byte header, which put every edit eight bytes
+# late.  TRAILER_HEADER is corrected below.  The BLOB_HEADER / BLOB_TAIL / shape-type
+# constants were measured against the old window; treat them as UNVERIFIED until they are
+# re-measured against the corrected blob.  Use scripts/unit_physics.py to inspect a unit.
+# ---------------------------------------------------------------------------------------------------
 I16_UNIT = 32768.0        # 0x8000: the geometry words are signed 16-bit fixed point, this is 1.0
-BLOB_HEADER = 16          # float, u32 size (the blob's own length), two u32s
-BLOB_TAIL = 16            # ..., shape type, 1, 0, 0, 0
-SHAPE_BOX = 3             # measured in game: the floor's -0x...3 - blob reports type 3
+BLOB_HEADER = 16          # UNVERIFIED after the +8 correction: float, u32 size, two u32s
+BLOB_TAIL = 16            # UNVERIFIED after the +8 correction
+SHAPE_BOX = 3             # measured in game on the OLD window: the floor reported type 3
 
 # Words that are never a distance: unit normals (the +/-1.0 and +/-0.9990 family), zero, the
 # quantiser's own repeated flags (0.0625 reads 2051 and appears in every plane; 966 reads 0.0295 and
