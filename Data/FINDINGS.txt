@@ -18484,3 +18484,34 @@ If the west low wall now faces the wrong way (or is culled) on a one-sided mesh,
 mirrored custom unit (bake the thickness reflection into the unit mesh) rather than a record scale.
 
 
+9H.147 THE LOW-WALL MIRROR IS A NODE POSITION OFFSET (SUPERSEDES 9H.146) (2026-11-04)
+
+The author verified the correction IN THE GLB: the MIRROR nodes of `caverock_wall_low_2c.001` are
+off by Blender (-0.3252 X, -4.0 Y); moving them by that offset puts them in the correct positions.
+The exporter places each mirror node at the mirror of the OBJECT origin, which is not where the
+NATIVE unit's origin expects it; the array nodes are already correct.
+
+FIX:
+  * `scripts/fix_glb_node_offsets.py` shifts matching GLB nodes by an offset given in BLENDER axes
+    (written as glTF (dx, dz, -dy)) and records the NORMALIZED spec in the GLB's top-level
+    `extras._glb_offsets`; a re-run is a no-op (the earlier exact-string marker let the build apply
+    it a second time - fixed by formatting the parsed floats).  Applied to the low wall's mirror
+    nodes on the west half (x < 0):
+      python3 scripts/fix_glb_node_offsets.py <glb> --match caverock_wall_low_2c.001 --mirror
+          --west --offset=-0.3252,-4.0,0.0
+    The 8 west mirror nodes move x -1.0453 -> -1.3705 and glTF z -4/-8/-12/-16 -> 0/-4/-8/-12.
+    The east array nodes are untouched.
+  * `build.glb_node_offsets` runs the fixer after every export (and skips an already-fixed GLB), so a
+    fresh `--export` cannot lose the correction.  The level uses the exporter's ORIGINAL mirror
+    rotation and positive scale; 9H.146's array-rotation + negative-scale override is superseded and
+    removed from the config (the code path remains unused).
+
+LEVEL: west low walls at x -1.566, north 0/4/8/12, q [0,0,-0.7071,-0.7071], scale [1.143,1,1];
+east array at x 65.566, north 4/8/12/16, q [0,0,0.7071,-0.7071], scale [1.143,1,1].  The -4 north
+offset is exactly the author's correction.
+
+REBUILD: 549 records (547 placements + 2), 46,800 B, md5
+cd50cc41fd1956f2a35aed768c1dfe93; fill_x 1.1429; camera record 546 (data pointer 41876); bundle
+8,082,631 B, md5 c9ada183788bfe241bcc60f10ae5bd8d, 64 resources, check_deployed_bundle.py OK.
+
+

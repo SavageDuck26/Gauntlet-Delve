@@ -638,6 +638,25 @@ def main() -> int:
                     HERE / 'blender_export_glb.py', '--', glb], 'export %s' % glb.name):
             return 1
 
+    # -- 1b. GLB NODE OFFSETS -------------------------------------------------
+    # Some mirror nodes are exported at the mirrored OBJECT origin, which for a NATIVE unit is a
+    # fixed distance from where that unit's own origin expects them (the low wall: Blender
+    # -0.3252 X / -4.0 Y).  Move them in the GLB; the fixer is idempotent (it records the spec in
+    # the GLB's extras), so a fresh --export re-applies it and a build on a fixed GLB is a no-op.
+    for spec_off in (spec['build'].get('glb_node_offsets') or []):
+        if not isinstance(spec_off, dict) or spec_off.get('_comment'):
+            continue
+        off = spec_off.get('offset') or [0.0, 0.0, 0.0]
+        fix_cmd = [sys.executable, HERE / 'fix_glb_node_offsets.py', glb,
+                   '--match', str(spec_off.get('match') or ''),
+                   '--offset=%s' % ','.join('%.6f' % float(v) for v in off)]
+        if spec_off.get('mirror'):
+            fix_cmd.append('--mirror')
+        if spec_off.get('west'):
+            fix_cmd.append('--west')
+        if not run(fix_cmd, 'glb node offsets (%s)' % (spec_off.get('match') or '?')):
+            return 1
+
     # -- 2. NAV collision map -------------------------------------------------
     # NAV_ proxy meshes are collision authoring, not visual content.  blender_nav_map.py
     # evaluates their modifiers and emits native invisible_walkable/blocker placements.
