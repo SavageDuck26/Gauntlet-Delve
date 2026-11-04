@@ -18552,4 +18552,9 @@ c7ab6c8f3b7f793a650f7ef32ff724b0; fill_x 1.1429; low walls still 4 east at 65.56
 4 west at -1.566/north 12..0; camera fallback record 540 (data pointer 41420); bundle 8,082,597 B,
 md5 33eb00f8c6427788f34a352716a04f34, 64 resources, check_deployed_bundle.py OK.
 
+FINAL REBUILD (`--export` from the 05:46 blend): 529 records (527 placements + 2), 45,120 B, md5
+60f3d980accd2cad475f23e90eca6c37; low walls unchanged (4 east 65.566/north 4..16 and 4 west
+-1.566/north 12..0); fill_x 1.1429; camera fallback record 526 (data pointer 40356); bundle
+8,082,379 B, md5 15fb7fdfea29e16e236eed4c0eeba3e9, 64 resources, check_deployed_bundle.py OK.
+
 
