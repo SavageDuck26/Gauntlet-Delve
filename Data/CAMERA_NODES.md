@@ -250,11 +250,11 @@ camera record), the bundle and `check_deployed_bundle.py`.
 This is the **camera-only** route.  When the visual scene itself changes (the 2026-11-04 04:19 blend
 added the `caverock_wall_low_2c.001` wall instances and `NAV_Water Blocker_cbb`), re-export normally:
 the build then reads the new GLB and the camera probe still supplies the anchor (or preserves the
-last one — see §4.3).  The 05:06 build did exactly that: 516 GLB nodes, 549 level records, the wall
-native, the outer low wall excluded from the auto-scale (`quilt.scale_ignore`), its mirror kept
-(`quilt.keep_outside`) and its mirror nodes moved by the author's GLB offset
-(`build.glb_node_offsets`; 9H.147 supersedes the 9H.146 rotation/scale attempt), and the camera
-marker kept.
+last one — see §4.3).  The 05:24 build did exactly that from the 05:22 blend: the low wall is now
+two Array objects (`caverock_wall_low_2c.001` east and `.002` west), both tagged native; the outer
+low wall is excluded from the auto-scale (`quilt.scale_ignore`), its west instances are kept
+(`quilt.keep_outside`), and the GLB offset / rotation-scale fixes are disabled because the blend
+owns the mirror (9H.148 supersedes 9H.146/9H.147).  The camera marker was kept.
 
 ### 5.2 When to use `--export` instead
 
@@ -305,24 +305,24 @@ for i, e in enumerate(d['entities']):
         print('   key 0x%08x type %d values %r' % (key, typ, vals))
 ```
 
-For the 04:39 deployed build (the wall update plus the scale fix) this prints:
+For the 05:24 deployed build (from the 05:22 blend) this prints:
 
 ```
-546 pos [-0.789, 3.2331955, -2.0049326] scale [65.95, 9.999997, 14.217658] data ptr 41876
+540 pos [-0.789, 3.2331955, -2.0049326] scale [65.95, 9.999997, 14.217658] data ptr 41420
    key 0xe6980d80 type 1 values [1]
    key 0xb0d09cc7 type 3 values [b'NAV_camera_node\x00']
 ```
 
-Current deployed numbers (2026-11-04 05:06, `fill_x` 1.1429):
+Current deployed numbers (2026-11-04 05:24, `fill_x` 1.1429):
 
 | item | value |
 | --- | --- |
-| level records | **549** (547 placements + spawn/sky) |
-| level bytes | **46,800** |
-| level md5 | `cd50cc41fd1956f2a35aed768c1dfe93` |
+| level records | **543** (541 placements + spawn/sky) |
+| level bytes | **46,296** |
+| level md5 | `fb50aecbd7602148456c4b295fe539c9` |
 | unit-data pointers | **1** (the camera) |
-| data area | pointer table `39680`, data `41876..41928`, metadata `41928` |
-| bundle | 8,082,631 B, md5 `c9ada183788bfe241bcc60f10ae5bd8d`, 64 resources |
+| data area | pointer table `39248`, data `41420..41472`, metadata `41472` |
+| bundle | 8,082,603 B, md5 `6b5a2292450801c7826b60da0c076d4b`, 64 resources |
 | verification | `check_deployed_bundle.py` **OK** |
 
 ## 7. Authoring more camera nodes / tuning the volume
@@ -379,8 +379,9 @@ Current deployed numbers (2026-11-04 05:06, `fill_x` 1.1429):
   `caverock_wall_low_2c.001` mapping and the camera fallback).
 * **FINDINGS 9H.145** — the 04:39 scale fix (`quilt.scale_ignore` keeps the outer low wall out of
   the auto-scale, `quilt.keep_outside` keeps its mirror), plus the rebuilt numbers.
-* **FINDINGS 9H.146** — the superseded 04:54 rotation/scale attempt at the mirror.
-* **FINDINGS 9H.147** — the corrected mirror fix: the author's GLB node POSITION offset
-  (`fix_glb_node_offsets.py`, run by `build.glb_node_offsets`) and the 05:06 build numbers.
+* **FINDINGS 9H.146/9H.147** — the superseded mirror attempts (array-rotation/negative-scale, then
+  a GLB node position offset).
+* **FINDINGS 9H.148** — the 05:22 blend owns the mirror (`caverock_wall_low_2c.002` Array object);
+  the GLB offset is disabled, and the 05:24 build numbers are the current ones.
 * **Commit `d733411`** — the camera implementation; **`de60cdf`** — this document.
 

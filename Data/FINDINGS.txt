@@ -18515,3 +18515,26 @@ cd50cc41fd1956f2a35aed768c1dfe93; fill_x 1.1429; camera record 546 (data pointer
 8,082,631 B, md5 c9ada183788bfe241bcc60f10ae5bd8d, 64 resources, check_deployed_bundle.py OK.
 
 
+9H.148 THE BLEND NOW OWNS THE MIRROR: caverock_wall_low_2c.002 (2026-11-04)
+
+The 05:22 blend replaced `caverock_wall_low_2c.001`'s MIRROR modifier with a SEPARATE array object:
+  * `caverock_wall_low_2c.001`: only the Array NODES modifier; east wall at (57.3705, 4.0, 1.5703),
+    rot -90, AABB x 54.909..56, y 0..16;
+  * `caverock_wall_low_2c.002`: a copy with the same Array NODES modifier; west wall at
+    (-1.3705, 12.0, 1.5703), rot +90, AABB x 0..1.091, y 0..16.
+Both share the LIB_caverock_wall_low_2c mesh data, so tag_units gives both
+`gauntlet_unit = caverock_wall_low_2c`; the level maps them to the game unit.  The exporter writes
+4 array instances for each: east 65.566 at north 4/8/12/16, west -1.566 at north 12/8/4/0 after the
+fill/snap; 8 low-wall records total.  The `.001`/`.002` HOSTS have no mesh and are skipped.
+
+This SUPERSEDES 9H.146/9H.147: no rotation/scale override or GLB node offset is used.  The
+`build.glb_node_offsets` spec was disabled (the blend has the correction; the fixer would find no
+matching `.001` mirror nodes and would refuse).  The camera is absent from the 05:22 blend; the
+camera probe returns 0 anchors and the build keeps the last `camera.json` (record 540).
+
+BUILD (`--export` from the 05:22 blend): 543 records (541 placements + 2), 46,296 B, md5
+fb50aecbd7602148456c4b295fe539c9; fill_x 1.1429; camera record 540 (data pointer 41420); bundle
+8,082,603 B, md5 6b5a2292450801c7826b60da0c076d4b, 64 resources,
+check_deployed_bundle.py OK.
+
+
