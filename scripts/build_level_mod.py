@@ -1199,6 +1199,10 @@ def main() -> int:
         cmd += ['--nav-map', str(nav_map_file)]
     if camera:
         cmd += ['--camera-map', str(camera_map_file)]
+    for unit_path, axis in (spec['build'].get('native_mirror_fix') or {}).items():
+        if unit_path.startswith('_'):
+            continue                      # `_comment` documentation keys are not units
+        cmd += ['--native-mirror-fix', '%s=%s' % (unit_path, axis)]
 
     # NATIVE UNIT CORRECTIONS (2026-11-04).  A native unit's mesh is the game's own, so its pivot
     # and its scale can differ from the author's GLB mesh: caverock_floor_4c_4c is corner-anchored

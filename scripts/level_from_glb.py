@@ -1956,6 +1956,7 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
           unit_materials: Optional[Dict[str, str]] = None,
           nav_map: Optional[Path] = None,
           camera_map: Optional[Path] = None,
+          native_mirror_fix: Optional[Dict[str, str]] = None,
           proxy_map: Optional[Path] = None) -> int:
     js = read_glb(glb)
     by_base = load_names()
@@ -2187,6 +2188,19 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
     duplicate_copies = {name for name, src in instance_of.items()
                         if not src.upper().startswith('LIB_')
                         and name not in instance_content}
+    # THE ARRAY SIDE'S ROTATION, per instance source.  A mirror node of a realised instance is
+    # exported with a 180-degree yaw (both local horizontal axes flipped); applying that rotation
+    # to a natively-referenced unit shifts the body by the unit's length and thickness instead of
+    # mirroring it (the low wall was "its width north and slightly east").  `native_mirror_fix`
+    # lets a unit use the array sibling's rotation and negate one local scale axis instead.
+    array_q_by_source = {}
+    for n in js.get('nodes', []):
+        ex = n.get('extras') or {}
+        src = ex.get('gauntlet_instance_of')
+        if (src and 'mesh' in n and not ex.get('gauntlet_mirror_of')
+                and not ex.get('gauntlet_mirror')):
+            array_q_by_source.setdefault(
+                str(src), [float(v) for v in n.get('rotation', [0.0, 0.0, 0.0, 1.0])])
     orient = {'n': 0, 'worst': 0.0, 'bad': [], 'skipped': 0}
     for idx, node in enumerate(js['nodes']):
         if 'mesh' not in node:
@@ -2226,6 +2240,25 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
         if path is None:
             unresolved[key] = unresolved.get(key, 0) + 1
             continue
+        # NATIVE MIRROR CORRECTION (FINDINGS 9H.146).  `native_mirror_fix` maps a unit path to
+        # the local scale axis its mirror modifier reflected.  For a mirror node on the west half
+        # of the piece, use the ARRAY sibling's rotation and negate that axis: the body keeps the
+        # array's north alignment and only the reflected thickness flips.  Without it the mirror's
+        # 180-degree yaw shifts the native unit by its length + thickness (the low-wall report).
+        node_rot = node.get('rotation', [0.0, 0.0, 0.0, 1.0])
+        mirror_axis_idx = None
+        mfix_axis = (native_mirror_fix or {}).get(path)
+        if mfix_axis is not None \
+                and float(node.get('translation', [0.0, 0.0, 0.0])[0]) < 0.0:
+            ex = node.get('extras') or {}
+            src = ex.get('gauntlet_instance_of')
+            arr = array_q_by_source.get(str(src)) if src else None
+            if arr is not None:
+                node_rot = arr
+                mirror_axis_idx = {'x': 0, 'y': 1, 'z': 2}.get(str(mfix_axis).lower())
+                if mirror_axis_idx is None:
+                    raise SystemExit('native-mirror-fix: axis must be x, y or z, got %r'
+                                     % (mfix_axis,))
         if baked and idx not in recovered:
             continue                  # no transform exists for it: dropped, and said so above
         if idx in recovered:
@@ -2244,8 +2277,7 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
             # stored WHOLE (see the placement loop), so the engine can keep whichever half of
             # it it actually reads.
             t = to_engine_position(node.get('translation', [0.0, 0.0, 0.0]), deg_pos)
-            q = to_engine_rotation(node.get('rotation', [0.0, 0.0, 0.0, 1.0]), deg_pos,
-                                   deg_mesh)
+            q = to_engine_rotation(node_rot, deg_pos, deg_mesh)
             # THE RECORD'S OFFSET-0 FIELD IS ALWAYS <= 0 in every shipped level (corpus:
             # -1.0 at 0 degrees, -0.7071 at 90, 0.0 at 180).  Storing a POSITIVE w there -
             # which the raw glTF gives for 918 of these 1000 nodes - is a value the engine
@@ -2256,8 +2288,7 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
                 q = [-q[0], -q[1], -q[2], -q[3]]
         else:
             t = to_engine_position(node.get('translation', [0.0, 0.0, 0.0]), deg_pos)
-            q = to_engine_rotation(node.get('rotation', [0.0, 0.0, 0.0, 1.0]), deg_pos,
-                                   deg_mesh)
+            q = to_engine_rotation(node_rot, deg_pos, deg_mesh)
         if deg_mesh == -deg_pos:
             # The self-consistent export: the meshes sit in the same frame as the layout, which
             # is the case F * R_node * F^-1 describes.  A MIXED export (9H.22) is the one where
@@ -2265,7 +2296,7 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
             # Measured against what the ENGINE will build from the record's three floats - the
             # record holds a rotation vector, q = normalize(vector, 1.0) - so this is the error
             # the author would see in game (FINDINGS 9H.33).
-            err = _orientation_error(node.get('rotation', [0.0, 0.0, 0.0, 1.0]), deg_pos,
+            err = _orientation_error(node_rot, deg_pos,
                                      quat_from_record_vector(record_rotation_vector(q)))
             orient['n'] += 1
             orient['worst'] = max(orient['worst'], err)
@@ -2274,6 +2305,12 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
         else:
             orient['skipped'] += 1
         s = placed_scale(node, deg_pos)
+        if mirror_axis_idx is not None:
+            # REFLECT THE THICKNESS AXIS, not the whole body: the array's rotation is kept (the
+            # rows stay on the array's north alignment), and only the unit's local axis that the
+            # mirror modifier reflected is negated.
+            s = list(s)
+            s[mirror_axis_idx] = -s[mirror_axis_idx]
         # A NATIVELY-REFERENCED KIND'S UNIT IS IN THE GAME'S FRAME, NOT IN THE NODE'S (9H.51).
         # The engine draws the UNIT's mesh, so for a kind whose unit is the GAME's own (an
         # own_units entry with no template - the jump plate) a node rotation that exists only to
@@ -3091,6 +3128,13 @@ def main() -> int:
                          'on the anchor and fitted to the walkable footprint (FINDINGS 9H.143). '
                          'Useful because the .blend can be newer than the GLB without '
                          're-exporting the whole scene (which renumbers instance nodes).')
+    ap.add_argument('--native-mirror-fix', action='append', default=[], metavar='UNIT=AXIS',
+                    help='a natively-referenced unit whose mirror nodes were exported as a '
+                         '180-degree yaw (both local horizontal axes flipped): use the ARRAY '
+                         'sibling rotation and negate the named LOCAL scale axis (x/y/z) for the '
+                         'mirror nodes on the west half of the piece, so the body keeps the '
+                         'array alignment and only its thickness reflects (FINDINGS 9H.146). '
+                         'Repeatable.')
     ap.add_argument('--proxy-map', type=Path, default=None, metavar='FILE',
                     help='JSON map of oriented marker-collider placements generated by '
                          'build_collision_map.py --proxy-map-out.  PRE-grid: each entry is one '
@@ -3189,6 +3233,17 @@ def main() -> int:
               % (len(rotation_fix),
                  ' - e.g. %s' % ', '.join('%s %s' % (k.split('/')[-1], [round(v, 4) for v in rotation_fix[k]])
                                           for k in sorted(rotation_fix)[:2])))
+    native_mirror_fix = {}
+    for spec in a.native_mirror_fix:
+        if '=' not in spec:
+            raise SystemExit('--native-mirror-fix expects UNIT=AXIS, got %r' % spec)
+        unit, axis = spec.split('=', 1)
+        if axis.strip().lower() not in ('x', 'y', 'z'):
+            raise SystemExit('--native-mirror-fix axis must be x, y or z, got %r' % spec)
+        native_mirror_fix[unit.strip()] = axis.strip().lower()
+    if native_mirror_fix:
+        print('mirror fix: %d native unit kind(s) use the array rotation + a reflected local axis '
+              '(FINDINGS 9H.146)' % len(native_mirror_fix))
     unit_materials = {}
     for item in a.unit_material:
         if '=' not in item:
@@ -3223,7 +3278,8 @@ def main() -> int:
                  quilt_origin=quilt_origin, default_material=a.default_material,
                  quilt_keep_outside=a.quilt_keep,
                  unit_materials=unit_materials, nav_map=a.nav_map,
-                 camera_map=a.camera_map, proxy_map=a.proxy_map)
+                 camera_map=a.camera_map, native_mirror_fix=native_mirror_fix,
+                 proxy_map=a.proxy_map)
 
 
 if __name__ == '__main__':

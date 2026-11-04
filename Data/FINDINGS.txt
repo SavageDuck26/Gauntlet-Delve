@@ -18455,3 +18455,32 @@ scale.  The records and placements are now present; if the west low wall still r
 scale - that is a mesh/material question, not a culling one.
 
 
+9H.146 NATIVE MIRROR NODES ARE A YAW, NOT A REFLECTION: THE LOW-WALL MIRROR FIX (2026-11-04)
+
+The `caverock_wall_low_2c.001` MIRROR rows are exported at x -1.045 with a 180-degree yaw (q z
+-0.707, w -0.707), while the array rows at x 57.37 use the opposite yaw (q z +0.707, w -0.707).
+Placing the natively-referenced low wall with the mirror's yaw rotates the unit's whole body about
+its origin: the wall's length (4, north) and thickness (6.5, east) both flip, so the west wall is
+shifted NORTH by ~4 and EAST by ~6.5 instead of being mirrored across the piece's east-west plane -
+exactly the reported "moved slightly east and its width northward".
+
+FIX: `build.native_mirror_fix: {"blocks/d01_caves/walls/caverock_wall_low_2c": "y"}` is passed to
+`level_from_glb` as `--native-mirror-fix`.  For the mirror nodes on the west half of the piece
+(node translation x < 0):
+  * use the ARRAY sibling's rotation (the first non-mirror node with the same
+    `gauntlet_instance_of`), so the rows keep the array's north alignment;
+  * negate the unit's LOCAL Y scale (the thickness axis the mirror modifier reflected), so only
+    the east-west thickness reflects and the wall's face stays into the hall.
+The east array nodes are untouched.  Result: east low walls at 65.566 with scale [1.143, 1, 1];
+west mirror low walls at -1.195 with scale [1.143, -1, 1]; both carry q [0, 0, 0.7071, -0.7071].
+
+REBUILD: 549 records (547 placements + 2), 46,800 B, md5
+9996f9f9ba8c429d8a3624853327a649; fill_x 1.1429; content 64 x 16; camera record 546 (pos
+[-0.789, 3.233, -2.005], scale [65.95, 10, 14.218], data pointer 41876); bundle 8,082,630 B,
+md5 ffd08fae3c6b9c635a9b0cb0e4db9058, 64 resources, `check_deployed_bundle.py` OK.
+
+NOTE: the negative record scale is a reflection; the engine renders it as the old wall mirrors do.
+If the west low wall now faces the wrong way (or is culled) on a one-sided mesh, the next step is a
+mirrored custom unit (bake the thickness reflection into the unit mesh) rather than a record scale.
+
+
