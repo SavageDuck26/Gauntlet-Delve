@@ -334,6 +334,17 @@ def ignored_node(name: str) -> bool:
     return any(s.lower() in lowered for s in IGNORE_NAME_SUBSTRINGS)
 
 
+def strip_cbb(name: str) -> str:
+    """The author's `_cbb` build flag, off: `LIB_Plank.001_cbb` -> `LIB_Plank.001`.
+
+    `_cbb` asks for a bounding-box collider (2026-11-03).  It is a FLAG, not an identity, so it is
+    removed everywhere a unit/base/name is compared - while the raw node name keeps it for
+    build_own_units.py, which is the only tool that must see it.  The marker can sit before a
+    convention suffix as well as at the end: `LIB_Plank.001_cbb_mirror` -> `LIB_Plank.001_mirror`.
+    """
+    return re.sub(r'(?i)_cbb(?=_|$)', '', name)
+
+
 def base_name(node_name: str) -> str:
     """The base name a node contributes to: Blender's suffixes off, and `LIB_` gone.
 
@@ -354,6 +365,11 @@ def base_name(node_name: str) -> str:
     name = node_name
     if name[:4].upper() == 'LIB_':
         name = name[4:]
+    # `_cbb` IS A BUILD FLAG, NOT AN IDENTITY (2026-11-03, author's convention): an object marked
+    # `_cbb` asks for a bounding-box collider, and only a marked object may get one.  The suffix
+    # comes off here so the unit/resource name is unchanged (`LIB_Plank.001_cbb` -> `Plank`),
+    # while build_own_units.py reads the raw node name to see the flag.
+    name = strip_cbb(name)
     while True:
         before = name
         if '#' in name:
@@ -422,7 +438,8 @@ def dev_key_base(key: str) -> str:
     the node, so the dev expansion resolves those with this and only the unit path is per node.
     """
     m = re.match(r'^(.*) \(node \d+\)$', key)
-    return m.group(1) if m else key
+    k = m.group(1) if m else key
+    return strip_cbb(k)
 
 
 def dev_name_overlaps(dmap: dict, master_bases) -> dict:
@@ -455,8 +472,9 @@ def dev_unit_tags(js) -> dict:
     out = {}
     for i, n in enumerate(js.get('nodes', [])):
         key = (n.get('extras') or {}).get('gauntlet_unit')
-        if key and 'mesh' in n and not ignored_node(n.get('name', '')):
-            out[i] = str(key)
+        if (key and 'mesh' in n and not ignored_node(n.get('name', ''))
+                and not str(n.get('name', '')).startswith('NAV_')):
+            out[i] = strip_cbb(str(key))
     return out
 
 
@@ -492,7 +510,8 @@ def dev_kind_map(js) -> dict:
     orphans = {i for i, _n, _k in dev_orphan_masters(js)}
     out = {}
     for i, n in enumerate(js.get('nodes', [])):
-        if 'mesh' not in n or ignored_node(n.get('name', '')) or i in orphans:
+        if ('mesh' not in n or ignored_node(n.get('name', '')) or i in orphans
+                or str(n.get('name', '')).startswith('NAV_')):
             continue
         # NOTE: a geometry-nodes HOST still defines the UNIT its instances share, so it stays in the
         # map (9H.73); only its own PLACEMENT is skipped, in the placement loop below.
@@ -525,6 +544,7 @@ def resolve(base: str, by_base: Dict[str, List[str]]) -> Optional[str]:
 
 def quat_rotate(q: Tuple[float, float, float, float],
                 v: Tuple[float, float, float]) -> Tuple[float, float, float]:
+    """Rotate `v` by the quaternion `q` (xyzw)."""
     x, y, z, w = q
     vx, vy, vz = v
     return (vx * (1 - 2 * y * y - 2 * z * z) + vy * (2 * x * y - 2 * z * w) + vz * (2 * x * z + 2 * y * w),
@@ -1156,17 +1176,64 @@ def is_floor_unit(path: str) -> bool:
     return bool(segs) and segs[-1].startswith('floor')
 
 
+def append_proxy_placements(placed: List[dict], proxy_map: Path) -> List[dict]:
+    """Append the oriented proxy records from `build_collision_map.py --proxy-map-out`.
+
+    The map is PRE-grid: its positions/rotations/scales are in the same frame as the GLB
+    placements, so `snap_level_to_grid` transforms them with the rest of the level.  Each
+    entry references one of the zero-area proxy units; the level record then gives the
+    engine the exact rotation and per-axis scale, which is what `spawn_box` could not.
+    """
+    doc = json.loads(Path(proxy_map).read_text())
+    entries = doc.get('instances', doc if isinstance(doc, list) else [])
+    out: List[dict] = []
+    for e in entries:
+        unit = str(e.get('unit') or '')
+        if not unit:
+            continue
+        OWN_UNITS.setdefault(unit, unit)
+        out.append({
+            'unit': unit,
+            't': [float(v) for v in e.get('position', [0.0, 0.0, 0.0])],
+            'q': [float(v) for v in e.get('rotation', [0.0, 0.0, 0.0, 1.0])],
+            's': [float(v) for v in e.get('scale', [1.0, 1.0, 1.0])],
+            'node': str(e.get('node') or 'collision proxy'),
+        })
+    if out:
+        print('  proxy  : %d oriented marker collider(s) appended from %s'
+              % (len(out), Path(proxy_map).name))
+    return list(placed) + out
+
+
 def write_scratch(placed, out: Path, skeleton: Path, shading: Optional[str] = None,
                   spawn: bool = True, skydome: bool = True,
                   ruler_kinds: Optional[List[str]] = None,
                   spawn_at: Optional[Tuple[float, float, float]] = None,
                   unit_offsets: Optional[Dict[str, list]] = None,
+                  collision_scales: Optional[Dict[str, list]] = None,
                   default_material: Optional[str] = None,
-                  unit_materials: Optional[Dict[str, str]] = None) -> int:
+                  unit_materials: Optional[Dict[str, str]] = None,
+                  proxy_map: Optional[Path] = None) -> int:
     """Build a level that is ONLY our content, and say what went into it."""
+    if proxy_map:
+        placed = append_proxy_placements(placed, proxy_map)
     paths = unit_paths()
     corpus = shipped_material_map()
     offsets = unit_offsets or {}
+    # BBOX COLLISION (FINDINGS 9H.114): a unit built with --collision-box carries a record
+    # scale MULTIPLIER M.  The unit mesh was pre-scaled by 1/M, so each placement's authored
+    # scale is multiplied by M here: the visible level does not move, and the collider follows
+    # the new scale (measured law: hull/2 * scale + 0.025).
+    scales = collision_scales or {}
+    if scales:
+        replaced = 0
+        for p in placed:
+            rs = scales.get(p['unit'])
+            if rs is not None:
+                p['s'] = [float(p['s'][i]) * float(rs[i]) for i in range(3)]
+                replaced += 1
+        print('  collision: %d placement(s) multiply their authored scale by their unit\'s bbox'
+              ' factor (%d unit kind(s))' % (replaced, len(scales)))
     records: List[dict] = []
     unknown: Dict[str, int] = {}
     floors = [p['t'] for p in placed if is_floor_unit(p['unit'])]
@@ -1209,6 +1276,12 @@ def write_scratch(placed, out: Path, skeleton: Path, shading: Optional[str] = No
     # magenta next to bones that were fine.
     own_paths = set(BUILT_UNITS) if BUILT_UNITS else \
         {p for p in OWN_UNITS.values() if p not in corpus}
+    # NATIVE OWN-UNITS (2026-11-03): an own_unit with no template is the GAME'S OWN resource, and
+    # the engine must be free to use that unit's own material.  Writing the default/our material
+    # into the record overrides it (the shipped boss level writes 0x0 for torch_fire_caveboss;
+    # our first native-torch build wrote 0x71a5, caves_bone_01).  These paths are exactly the
+    # own_units that were not built.
+    native_paths = {p for p in OWN_UNITS.values() if p not in own_paths}
 
     if default_material:
         default_mat = corpus.get(default_material)
@@ -1226,13 +1299,17 @@ def write_scratch(placed, out: Path, skeleton: Path, shading: Optional[str] = No
         # `units/custom/duckomp_room/standing_plank`, so the override never applied and the test that
         # "proved" a material override does not work was testing nothing.  `*` applies to every kind,
         # which is what a one-material mod actually wants.
-        own_mat = unit_materials.get(p['unit'])
-        if own_mat is None and p['unit'] in own_paths:
-            own_mat = unit_materials.get('*')
-        mat = ('0x%016x' % murmur64(own_mat)) if own_mat else corpus.get(p['unit'])
-        if mat is None:
-            mat = default_mat or ('0x%016x' % 0)   # 0 means "no override" - never a NULL lookup
-            unknown[p['unit']] = unknown.get(p['unit'], 0) + 1
+        if p['unit'] in native_paths:
+            # NATIVE: no material override; the engine takes the unit's own material.
+            mat = '0x%016x' % 0
+        else:
+            own_mat = unit_materials.get(p['unit'])
+            if own_mat is None and p['unit'] in own_paths:
+                own_mat = unit_materials.get('*')
+            mat = ('0x%016x' % murmur64(own_mat)) if own_mat else corpus.get(p['unit'])
+            if mat is None:
+                mat = default_mat or ('0x%016x' % 0)   # 0 means "no override" - never a NULL lookup
+                unknown[p['unit']] = unknown.get(p['unit'], 0) + 1
         # EVERY quaternion that enters a record goes through the branch rule, whatever it came
         # from - `to_engine_rotation` and the recovery already return the branch, and the ruler
         # builds its own.  The rule is idempotent, so "already are" is exactly what it means;
@@ -1322,22 +1399,27 @@ def write_scratch(placed, out: Path, skeleton: Path, shading: Optional[str] = No
     # OUR spawn marker.  A donor body inherits the donor's, which is how the previous builds
     # got a spawn at all; a level of our own has to place one, and it goes on our floor.
     if spawn:
-        if not floors:
+        # A resolved --spawn-at-node / --spawn-at MUST win even when no unit looks like a
+        # floor.  The NAV build has no floor-class unit (unmarked props use the blob-8
+        # template), and the previous fallback put the player at `centre` (z 2.03) while the
+        # NAV planes are at z 5.59.
+        spawn_pos = list(spawn_at) if spawn_at is not None else list(centre)
+        if spawn_at is not None:
+            print('  spawn  : our own player_spawn_marker at (%.2f, %.2f, %.2f) - PLACED BY'
+                  ' the resolved spawn node' % tuple(spawn_pos))
+        elif not floors:
             print('  spawn  : WARNING - none of our units looks like a floor, so the spawn'
                   ' marker goes to (%.1f, %.1f, %.1f) and the player may start in the air:'
-                  % tuple(centre))
+                  % tuple(spawn_pos))
             print('           place it by hand with --spawn-at X,Y,Z')
-        elif spawn_at is not None:
-            print('  spawn  : our own player_spawn_marker at (%.2f, %.2f, %.2f) - PLACED BY'
-                  ' --spawn-at' % tuple(centre))
         else:
             print('  spawn  : our own player_spawn_marker at (%.2f, %.2f, %.2f) - the median'
-                  ' floor tile\'s centre, ON the tile surface' % tuple(centre))
+                  ' floor tile\'s centre, ON the tile surface' % tuple(spawn_pos))
         records.append({
             'entity_id': '0x%016x' % _scratch_id(SPAWN_MARKER, 0),
             'template_hash': '0x%016x' % murmur64(SPAWN_MARKER),
             'material_hash': corpus.get(SPAWN_MARKER, '0x%016x' % 0),
-            'position': centre,
+            'position': spawn_pos,
             'rotation': [0.0, 0.0, 0.0, 1.0],
             'scale': [1.0, 1.0, 1.0],
             '_unused': '00' * 8,
@@ -1720,6 +1802,7 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
           mesh_frame: str = 'auto',
           spawn_at: Optional[Tuple[float, float, float]] = None,
           unit_offsets: Optional[Dict[str, list]] = None,
+          collision_scales: Optional[Dict[str, list]] = None,
           rotation_fix: Optional[Dict[str, list]] = None,
           dev_units: bool = False,
           own_only: bool = False,
@@ -1727,8 +1810,11 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
           spawn_at_node: Optional[str] = None,
           quilt_cull: Optional[Tuple[float, float, float]] = None,
           quilt_origin: Optional[Tuple[float, float]] = None,
+          quilt_keep_outside: Optional[List[str]] = None,
           default_material: Optional[str] = None,
-          unit_materials: Optional[Dict[str, str]] = None) -> int:
+          unit_materials: Optional[Dict[str, str]] = None,
+          nav_map: Optional[Path] = None,
+          proxy_map: Optional[Path] = None) -> int:
     js = read_glb(glb)
     by_base = load_names()
     # DEV UNIT KEYS (FINDINGS 9H.52): only LIB_ kinds instance; every other mesh node is its own
@@ -1931,14 +2017,26 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
                    for n in js.get('nodes', [])
                    if (n.get('extras') or {}).get('gauntlet_instance_of')}
     instance_sources = {src for src in instance_of.values() if src.upper().startswith('LIB_')}
+    # ARRAY ELEMENTS ARE CONTENT, NOT DUPLICATES.  A geometry-nodes Array host produces
+    # instances of its own mesh; the exporter strips the array modifier from each realised copy
+    # and marks it `gauntlet_instance_content` (blender_export_glb.realize_instances).  The old
+    # "non-LIB source means keep the source, skip the copy" rule is for CURVE hosts and must not
+    # throw these away: the source host has no mesh, and the copies are the visible wall.
+    instance_content = {str(n.get('name', '')) for n in js.get('nodes', [])
+                        if (n.get('extras') or {}).get('gauntlet_instance_content')}
     duplicate_copies = {name for name, src in instance_of.items()
-                        if not src.upper().startswith('LIB_')}
+                        if not src.upper().startswith('LIB_')
+                        and name not in instance_content}
     orient = {'n': 0, 'worst': 0.0, 'bad': [], 'skipped': 0}
     for idx, node in enumerate(js['nodes']):
         if 'mesh' not in node:
             continue
         if ignored_node(node.get('name', '')):
             ignored_names.append(node.get('name', ''))
+            continue
+        if str(node.get('name', '')).startswith('NAV_'):
+            # NAV_ meshes are collision proxies consumed through --nav-map, never visual units.
+            ignored_names.append(node.get('name', '') + ' (NAV proxy)')
             continue
         if (node.get('extras') or {}).get('gauntlet_instanced') \
                 or str(node.get('name', '')) in instance_sources \
@@ -2022,7 +2120,29 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
         if fix is not None:
             q = list(_qmul(tuple(q), tuple(fix)))
             orient['fixed'] = orient.get('fixed', 0) + 1
-        placed.append({'unit': path, 't': t, 'q': q, 's': s})
+        placed.append({'unit': path, 't': t, 'q': q, 's': s, 'node': node.get('name', '')})
+
+    # NAV COLLISION PROXIES (9H.123): native invisible level-editor units, generated from
+    # NAV_ meshes by blender_nav_map.py.  They are not visual placements and have their own
+    # native resource paths; the map already contains engine/world-space TRS.
+    if nav_map:
+        doc = json.loads(Path(nav_map).read_text())
+        entries = doc.get('instances', doc if isinstance(doc, list) else [])
+        for ent in entries:
+            unit = str(ent.get('unit') or '')
+            if not unit:
+                continue
+            OWN_UNITS.setdefault(unit, unit)
+            placed.append({
+                'unit': unit,
+                't': [float(v) for v in ent.get('position', [0.0, 0.0, 0.0])],
+                'q': [float(v) for v in ent.get('rotation', [0.0, 0.0, 0.0, 1.0])],
+                's': [float(v) for v in ent.get('scale', [1.0, 1.0, 1.0])],
+                'node': str(ent.get('name') or 'NAV'),
+            })
+        if entries:
+            print('  nav    : %d native collision proxy placement(s) from %s'
+                  % (len(entries), Path(nav_map).name))
 
     if dev_units:
         masters = sorted(lib_master_bases(js))
@@ -2139,15 +2259,28 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
             # z is up with the SIGN FLIPPED from Blender y.  Blender axes are converted first, so
             # the author can move the piece around the origin without the box moving with it.
             lim_x, lim_y = ew * cell, ns * cell
+            keep_outside = set(quilt_keep_outside or ())
             inside, outside = [], {}
+            kept_outside = 0
             for p_ in placed:
                 px, py = p_['t'][0], p_['t'][1]
                 if (ox - 1e-3) <= px <= (ox + lim_x + 1e-3) and \
                         (oy - lim_y - 1e-3) <= py <= (oy + lim_y + 1e-3):
                     inside.append(p_)
-                else:
-                    key = p_['unit'].rsplit('/', 1)[-1]
-                    outside[key] = outside.get(key, 0) + 1
+                    continue
+                # A KEPT OUTSIDE KIND (2026-11-03): a native wall row can sit a little past the
+                # cell edge while still being part of the piece (caverock_wall_low_4c.001-007 sat
+                # 1.371 outside).  Keep those copies; a `LIB_` master is a palette source, not a
+                # placement, so it stays culled even when its unit is named here.
+                node_name = str(p_.get('node') or '')
+                if (p_['unit'] in keep_outside
+                        or p_['unit'].rsplit('/', 1)[-1] in keep_outside) \
+                        and not node_name.upper().startswith('LIB_'):
+                    inside.append(p_)
+                    kept_outside += 1
+                    continue
+                key = p_['unit'].rsplit('/', 1)[-1]
+                outside[key] = outside.get(key, 0) + 1
             dropped = sum(outside.values())
             print('  cull   : the piece is the %.0f x %.0f unit box at its origin (x 0..%.0f east-west,'
                   ' y -%.0f..%.0f north-south);' % (lim_x, lim_y, lim_x, lim_y, lim_y))
@@ -2155,6 +2288,9 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
                   % (len(inside), dropped,
                      (' (%s)' % ', '.join('%s x%d' % kv for kv in sorted(outside.items())))
                      if dropped else ''))
+            if kept_outside:
+                print('           kept %d placement(s) outside the box by quilt.keep_outside'
+                      % kept_outside)
             if dropped and not inside:
                 print('  cull   : REFUSING - nothing is inside the piece box; check the box/units')
                 return 1
@@ -2163,11 +2299,19 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
                              spawn=spawn, skydome=with_skydome,
                              ruler_kinds=RULER_KINDS if ruler else None,
                              spawn_at=spawn_at, unit_offsets=unit_offsets,
-                             default_material=default_material, unit_materials=unit_materials)
+                             collision_scales=collision_scales,
+                             default_material=default_material, unit_materials=unit_materials,
+                             proxy_map=proxy_map)
 
     data = decode_level((body or donor).read_bytes())
     before = data['entity_count']
     ents = data['entities']
+
+    # ORIENTED MARKER COLLIDERS (the proxy units).  Append them after the GLB placements so
+    # they are subject to the same alignment/offset pass as everything else; the scratch path
+    # does this inside write_scratch.
+    if proxy_map:
+        placed = append_proxy_placements(placed, proxy_map)
 
     # ---- OUR PLACEMENTS: hand back what the GENERATOR owns, then cap if asked ---------
     ours_logic = [p for p in placed if classify(p['unit']) == 'keep']
@@ -2671,6 +2815,10 @@ def main() -> int:
                          '"WxL,cell" (e.g. 1x6,16 = one cell north-south by six east-west, 16 units '
                          'a cell).  Anything outside - a prop palette parked beside the hall, a '
                          'reference rig - is dropped and counted, instead of being squashed in.')
+    ap.add_argument('--quilt-keep', action='append', default=[], metavar='BASE',
+                    help='with --quilt-cull, keep placements of this unit/base even when they sit '
+                         'outside the box (e.g. a native wall row 1.371 past the cell edge).  A '
+                         '`LIB_` master with the same unit is still culled.')
     ap.add_argument('--own-only', action='store_true',
                     help='place ONLY units named by --own-unit; anything else is reported unresolved and '
                          'dropped instead of falling back to the shipped corpus.  This is what makes a '
@@ -2692,6 +2840,16 @@ def main() -> int:
                          'translation, converted with the axis this build detected, so it cannot '
                          'go stale when the author moves the marker; the name is matched as a base '
                          'name and the first match wins.')
+    ap.add_argument('--nav-map', type=Path, default=None, metavar='FILE',
+                    help='JSON map of native collision-only placements generated from NAV_ proxy '
+                         'meshes (blender_nav_map.py).  NAV_ GLB nodes are never placed as visual '
+                         'units; the map supplies native invisible_walkable/unwalkable placements.')
+    ap.add_argument('--proxy-map', type=Path, default=None, metavar='FILE',
+                    help='JSON map of oriented marker-collider placements generated by '
+                         'build_collision_map.py --proxy-map-out.  PRE-grid: each entry is one '
+                         'level record referencing a zero-area proxy unit, with the exact '
+                         'rotation and per-axis scale (the runtime spawn_box could not express '
+                         'either).  snap_level_to_grid transforms these records with the level.')
     ap.add_argument('--unit-offsets', type=Path, default=None, metavar='FILE',
                     help='a JSON map of unit path -> the vector build_own_units.py moved that '
                          'unit\'s mesh by, so its template\'s collider (which sits on the '
@@ -2700,6 +2858,13 @@ def main() -> int:
                          'the placement\'s own frame, so the level still looks exactly like '
                          'Blender (FINDINGS 9H.41).  build_own_units.py writes it with --offsets '
                          'and build_level_mod.py passes it through.')
+    ap.add_argument('--collision-scales', type=Path, default=None, metavar='FILE',
+                    help='a JSON map of unit path -> the record-scale MULTIPLIER a bounding-box '
+                         'collider needs (build_own_units.py --collision-scales-out).  Every '
+                         'placement of that unit has its authored scale multiplied by it; the '
+                         'unit mesh was pre-scaled by 1/M, so the visible level does not move '
+                         'and the collider (template hull/2 * scale + 0.025) becomes the box '
+                         'wanted.  FINDINGS 9H.114.')
     ap.add_argument('--rotation-ruler', action='store_true',
                     help='DIAGNOSTIC: add four copies of the units reported as rotated (crypt_railing_straight_4c, crypt_border_straight_4c, crypt_stairs_low_4c, coffin_open) at 0/90/180/270 degrees in a row beside the spawn, so one look says which yaw the engine draws correctly')
     a = ap.parse_args()
@@ -2747,6 +2912,19 @@ def main() -> int:
               'built by build_own_units.py their meshes were moved onto their template\'s collider '
               'box, and without this file the whole level sits displaced by those vectors '
               '(FINDINGS 9H.41).')
+    collision_scales = None
+    if a.collision_scales:
+        if not a.collision_scales.exists():
+            raise SystemExit('--collision-scales %s does not exist' % a.collision_scales)
+        collision_scales = json.loads(a.collision_scales.read_text())
+        if isinstance(collision_scales, dict) and 'units' in collision_scales:
+            collision_scales = collision_scales['units']
+        if not isinstance(collision_scales, dict):
+            raise SystemExit('--collision-scales %s is not a map of unit path -> scale'
+                             % a.collision_scales)
+        print('collision scales: %d unit kind(s) from %s - each placement multiplies its '
+              'authored scale by the bbox factor (FINDINGS 9H.114)'
+              % (len(collision_scales), a.collision_scales.name))
     rotation_fix = None
     if a.rotation_fix:
         rotation_fix = {}
@@ -2791,12 +2969,14 @@ def main() -> int:
                  a.verbatim, a.keep_slot_transform,
                  a.scratch, a.skeleton, a.shading, not a.no_spawn, not a.no_skydome,
                  a.reference, not a.no_branch, a.rotation_ruler,
-                 a.mesh_frame, spawn_at, unit_offsets, rotation_fix,
+                 a.mesh_frame, spawn_at, unit_offsets, collision_scales, rotation_fix,
                  a.dev_units, a.own_only, a.placements_frame,
                  spawn_at_node=a.spawn_at_node,
                  quilt_cull=quilt_cull,
                  quilt_origin=quilt_origin, default_material=a.default_material,
-                 unit_materials=unit_materials)
+                 quilt_keep_outside=a.quilt_keep,
+                 unit_materials=unit_materials, nav_map=a.nav_map,
+                 proxy_map=a.proxy_map)
 
 
 if __name__ == '__main__':

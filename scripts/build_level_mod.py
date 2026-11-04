@@ -16,9 +16,11 @@ STEPS
      bundle.ini, payloads tight, every unit's mesh_count against the native template it wears,
      every placement hash present as a unit in this package.
 
-STALENESS GUARD.  If the .blend is newer than the .glb and --export was not given, this refuses
-(unless --force).  That is not paranoia: it is how a build ends up showing a scene older than the
-one the author is looking at (2026-10-18: blend 11:30, glb 09:50).
+STALENESS GUARD.  If the .blend is newer than the .glb and --export was not given, this REFUSES.
+`--force` no longer bypasses that guard (author rule, 2026-11-03: ALWAYS build from the blend).  Use
+`--export` so the GLB is the scene the author is looking at; an explicit `--glb` is acceptable only
+when it is a fresh export.  That is not paranoia: it is how a build ends up showing a scene older
+than the one the author is looking at (2026-10-18: blend 11:30, glb 09:50).
 
 CONFIG - a "build" block in the mod json (paths may be absolute or relative to the mod dir):
   "build": {
@@ -47,6 +49,7 @@ import json
 import struct
 import subprocess
 import sys
+import shutil
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -101,7 +104,7 @@ def level_origin(glb, origin_node, deg_pos):
     return None
 
 
-def snap_level_to_grid(level_path, quilt, origin=None):
+def snap_level_to_grid(level_path, quilt, origin=None, grid_out=None):
     """Fit a level's placements to the CELLS its name declares, and put it on the grid (FINDINGS 9H.59).
 
     Two steps, both on the DEPLOYED level bytes:
@@ -112,7 +115,9 @@ def snap_level_to_grid(level_path, quilt, origin=None):
          the declared cells.  One cell is 16 x 16 units, the piece's LENGTH runs along x (its east-west
          "through" sides) and its WIDTH along y.  `fill` scales each axis independently to exactly fill
          the box (which distorts the props if the scene's own aspect is wrong - the factors are printed),
-         `fit` uses one uniform factor so it fits without distorting.
+         `fit` uses one uniform factor so it fits without distorting, and `fill_x` scales only the
+         through axis (the hall reaches its end cells) while leaving the cross-section at 1.0 -
+         unless it would overflow the cell, in which case it shrinks y just enough to fit.
 
     The SCALE lives in the record's transform lead, which the engine reads SHIFTED: unit i's scale is the
     three floats at record i+1's +4, and the last unit's are in the reserved block 24 bytes past the table
@@ -196,6 +201,13 @@ def snap_level_to_grid(level_path, quilt, origin=None):
         # per axis about the origin: fills the cells exactly, and shears by the ratio of the factors
         fx = target_x / reach_x if reach_x > 1e-6 else 1.0
         fy = target_y / reach_y if reach_y > 1e-6 else 1.0
+    elif mode == 'fill_x':
+        # THE THROUGH AXIS ONLY.  A quilt hall must reach its end cells, but its north-south
+        # cross-section is the author's geometry.  Do NOT stretch it to fill the cell; only SHRINK
+        # it if it would overflow the cell (the 2026-11-03 wall edit measured 17.08 across a
+        # 16-unit cell).  Never scale y up: a narrow cross-section keeps its authored size.
+        fx = target_x / reach_x if reach_x > 1e-6 else 1.0
+        fy = min(1.0, target_y / ext[1]) if ext[1] > 1e-6 else 1.0
     elif mode == 'fit':
         f = min(target_x / ext[0], target_y / ext[1]) if ext[0] > 1e-6 and ext[1] > 1e-6 else 1.0
         fx = fy = f
@@ -230,10 +242,12 @@ def snap_level_to_grid(level_path, quilt, origin=None):
     # RECORD THE TRANSFORM, so a location diff is exact instead of fitted (diff_locations.py).
     try:
         import json as _json
-        _here = pathlib.Path(__file__).resolve().parent
-        _grid = _here / 'arena_mod' / 'build' / 'grid.json'
+        # NEXT TO THE LEVEL, not to this script: every mod config has its own build dir, and a
+        # hardcoded `arena_mod` path made a non-quilt build read another level's grid.
+        _grid = (pathlib.Path(grid_out) if grid_out
+                 else pathlib.Path(level_path).resolve().parent / 'build' / 'grid.json')
         _grid.parent.mkdir(parents=True, exist_ok=True)
-        _grid.write_text(_json.dumps({'snap': [dx, dy], 'scale': [fx, fy], 'cells': mode},
+        _grid.write_text(_json.dumps({'snap': [dx, dy, dz], 'scale': [fx, fy], 'cells': mode},
                                      indent=2) + '\n')
     except Exception as exc:                 # never fail a build over a diagnostic
         print('grid    : (could not record build/grid.json: %s)' % exc)
@@ -274,6 +288,155 @@ def snap_level_to_grid(level_path, quilt, origin=None):
               % (wide * cell, long_ * cell))
 
 
+
+
+def collision_lua_target(build: dict, mod_dir: Path, level_path: str):
+    """The Lua data file a `build.collision` block writes, or None when it is off.
+
+    A directory in `lua_out` means `<sanitized level>.lua`, the same name the collision
+    builder uses.  Computing it here lets the build delete a STALE file up front: if a later
+    step fails, the mod must not load collision from the previous level.
+    """
+    def sanitize_level_name(name: str) -> str:
+        # Kept in step with collision_map.sanitize_level_name; this local copy avoids
+        # importing the geometry module (and numpy) into the parent build process.
+        return re.sub(r'[^A-Za-z0-9_.-]+', '_', (name or '').strip().strip('/')) or 'level'
+    cfg = build.get('collision') or {}
+    mode = str(cfg.get('mode', 'none')).lower()
+    if mode in ('none', 'off', 'disabled', ''):
+        return None
+    out = cfg.get('lua_out')
+    if not out:
+        return None
+    target = resolve(mod_dir, str(out))
+    if target.suffix.lower() != '.lua':
+        target = target / ('%s.lua' % sanitize_level_name(level_path))
+    return target
+
+
+def build_collision_proxies(glb: Path, level_path: str, mod_dir: Path, build: dict,
+                            frame: str, quilt: dict, origin, unit_dir: Path):
+    """Build the two zero-area proxy units and the PRE-grid oriented placement map.
+
+    This is the rotation-capable route: each marker primitive becomes one level record with
+    its own position, rotation and per-axis scale, so a yawed rail or stair step is exact.
+    It must run BEFORE the level is written (the map is fed to level_from_glb --proxy-map)
+    and WITHOUT --grid (snap_level_to_grid applies the piece transform with the level).
+    """
+    cfg = build.get('collision') or {}
+    mode = str(cfg.get('mode', 'none')).lower()
+    if mode not in ('proxy', 'units'):
+        return True, None
+    pcfg = cfg.get('proxy') or {}
+    missing = [k for k in ('walkable_unit', 'blocker_unit', 'walkable_template',
+                           'blocker_template') if not pcfg.get(k)]
+    if missing:
+        print('collision: mode proxy needs build.collision.proxy.%s' % ', '.join(missing))
+        return False, None
+    if not run([sys.executable, HERE / 'build_collision_proxy_units.py',
+                '--out', unit_dir], 'collision proxy units'):
+        return False, None
+    map_out = resolve(mod_dir, str(pcfg.get('map_out') or 'build/proxy_placements.json'))
+    json_out = resolve(mod_dir, str(cfg.get('json_out') or 'build/collision.json'))
+    cmd = [sys.executable, HERE / 'build_collision_map.py', glb,
+           '--level', level_path,
+           '--mesh-frame', str(cfg.get('mesh_frame') or frame),
+           '--placements-frame', str(cfg.get('placements_frame') or frame),
+           '--walkable-thickness', '%g' % float(cfg.get('walkable_thickness', 0.05)),
+           '--cbb-min-thickness', '%g' % float(cfg.get('cbb_min_thickness', 0.05)),
+           '--out-json', str(json_out),
+           '--proxy-map-out', str(map_out),
+           '--walkable-proxy-unit', str(pcfg['walkable_unit']),
+           '--blocker-proxy-unit', str(pcfg['blocker_unit']),
+           '--walkable-proxy-template', str(resolve(HERE, str(pcfg['walkable_template']))),
+           '--blocker-proxy-template', str(resolve(HERE, str(pcfg['blocker_template'])))]
+    if int(cfg.get('slice', 0) or 0) >= 2:
+        cmd += ['--slice', str(int(cfg['slice']))]
+    if cfg.get('walkable_min_up') is not None:
+        cmd += ['--walkable-min-up', '%g' % float(cfg['walkable_min_up'])]
+    if cfg.get('allow_triangles'):
+        cmd += ['--allow-triangles']
+    if cfg.get('allow_non_rect'):
+        cmd += ['--allow-non-rect']
+    if cfg.get('include_masters'):
+        cmd += ['--include-masters']
+    if quilt and str(quilt.get('auto_scale', 'none')).startswith('cull'):
+        cmd += ['--quilt-cull', '%gx%g,%g' % (float(quilt.get('cells_ns', 1)),
+                                              float(quilt.get('cells_ew', 1)),
+                                              float(quilt.get('cell_units', 16)))]
+        if origin is not None:
+            cmd += ['--quilt-origin=%.4f,%.4f' % (origin[0], origin[1])]
+    if not run(cmd, 'collision proxy map  %s' % level_path):
+        return False, None
+    print('collision: oriented proxy map -> %s' % map_out)
+    return True, map_out
+
+
+def build_collision_data(glb: Path, level_path: str, mod_dir: Path, build: dict,
+                         frame: str, quilt: dict, origin) -> bool:
+    """Run build_collision_map.py for a `build.collision` block (AFTER snap_level_to_grid).
+
+    The map is authored in the same frame the level uses: the same `--mesh-frame` /
+    `--placements-frame`, the same quilt cull, and the `grid.json` the level was just
+    snapped by.  The output Lua table is a mod file, not a bundle resource: the
+    CollisionAuthoring mod reads it from `mods/functions/CollisionAuthoring/data/`.
+    """
+    cfg = build.get('collision') or {}
+    mode = str(cfg.get('mode', 'none')).lower()
+    if mode in ('none', 'off', 'disabled', ''):
+        return True
+    if mode in ('proxy', 'units'):
+        # The oriented proxy records were written into the level BEFORE the snap; there is no
+        # runtime Lua data to generate (and the stale one was already deleted up front).
+        return True
+    if mode != 'runtime':
+        print('collision: unknown build.collision.mode %r (want "runtime" or "none")' % mode)
+        return False
+    target = collision_lua_target(build, mod_dir, level_path)
+    if target is None:
+        print('collision: mode runtime needs build.collision.lua_out')
+        return False
+    json_out = resolve(mod_dir, str(cfg.get('json_out') or 'build/collision.json'))
+    grid = mod_dir / 'build' / 'grid.json'
+    cmd = [sys.executable, HERE / 'build_collision_map.py', glb,
+           '--level', level_path,
+           '--mesh-frame', str(cfg.get('mesh_frame') or frame),
+           '--placements-frame', str(cfg.get('placements_frame') or frame),
+           '--walkable-thickness', '%g' % float(cfg.get('walkable_thickness', 0.05)),
+           '--cbb-min-thickness', '%g' % float(cfg.get('cbb_min_thickness', 0.05)),
+           '--out-json', str(json_out),
+           '--out-lua', str(target)]
+    if grid.exists():
+        cmd += ['--grid', str(grid)]
+    if int(cfg.get('slice', 0) or 0) >= 2:
+        cmd += ['--slice', str(int(cfg['slice']))]
+    if cfg.get('walkable_min_up') is not None:
+        cmd += ['--walkable-min-up', '%g' % float(cfg['walkable_min_up'])]
+    if cfg.get('allow_triangles'):
+        cmd += ['--allow-triangles']
+    if cfg.get('allow_non_rect'):
+        cmd += ['--allow-non-rect']
+    if cfg.get('include_masters'):
+        cmd += ['--include-masters']
+    if quilt and str(quilt.get('auto_scale', 'none')).startswith('cull'):
+        cmd += ['--quilt-cull', '%gx%g,%g' % (float(quilt.get('cells_ns', 1)),
+                                              float(quilt.get('cells_ew', 1)),
+                                              float(quilt.get('cell_units', 16)))]
+        if origin is not None:
+            cmd += ['--quilt-origin=%.4f,%.4f' % (origin[0], origin[1])]
+    spawn = cfg.get('spawn') or {}
+    cmd += ['--spawn-template', str(spawn.get('template', 'static')),
+            '--spawn-walkable-filter', str(spawn.get('walkable_filter', 'floor')),
+            '--spawn-blocker-filter', str(spawn.get('blocker_filter', 'wall')),
+            '--spawn-material', str(spawn.get('material', 'stone')),
+            '--spawn-order', str(spawn.get('order', 'pos,half'))]
+    ok = run(cmd, 'collision map  %s' % level_path)
+    if ok:
+        print('collision: mod data -> %s' % target)
+        print('           sync it with install.sh --with-mods, or copy it into the game\'s')
+        print('           mods/functions/CollisionAuthoring/data/ before launch')
+    return ok
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -292,7 +455,8 @@ def main() -> int:
     ap.add_argument('--drop-oversized', action='store_true',
                     help="DEV ONLY, pairs with --dev-units.  A unit is ONE mesh block and every block the game ships uses 16-bit indices, so a mesh over 65,535 verts cannot become one (FINDINGS 9H.39).  Under the old kind grouping such an object was never built - the kind took its first node's mesh, so the big one silently drew as a sibling.  Per-node units force it and build_own_units refuses, correctly.  With this flag the oversized node unit is LEFT OUT, loudly, and the rest of the level still builds - the level lists it as an unresolved name, which is where those missing placements come from.  Split the object in Blender to fix it properly.")
     ap.add_argument('--force', action='store_true',
-                    help='build anyway when the .blend is newer than the GLB')
+                    help='DEPRECATED: accepted for old command lines but does NOT bypass the '
+                         'blend-newer guard.  Always use --export to build from the blend.')
     ap.add_argument('--offset', default=None, metavar='DX,DY,DZ',
                     help="forwarded to level_from_glb.py --offset: move every placement by this "
                          "vector, used to snap a quilt piece onto its cell grid")
@@ -329,6 +493,8 @@ def main() -> int:
     deploy_dir = Path(build.get('deploy_dir') or (DEFAULT_GAME / 'mods/bundles'))
     frame = build.get('mesh_frame', 'auto')
     name = spec['name']
+    nav = build.get('nav') or {}
+    nav_map_file = mod_dir / 'build' / 'nav_instances.json'
 
     level_res = next(r for r in spec['resources'] if r['type'] == 'level')
     # QUILT PIECES (FINDINGS 17.16).  A level named
@@ -369,12 +535,13 @@ def main() -> int:
 
     # -- staleness guard -------------------------------------------------------
     if (blend and blend.exists() and glb.exists() and not args.export and not args.glb
-            and not args.force and blend.stat().st_mtime > glb.stat().st_mtime + 1):
+            and blend.stat().st_mtime > glb.stat().st_mtime + 1):
         print('\nREFUSING: the .blend is NEWER than the GLB this build would read.')
         print('          blend  %s' % stamp(blend))
         print('          glb    %s' % stamp(glb))
         print('          What you are looking at in Blender is not what would be built.')
-        print('          Re-run with --export, or pass --glb <fresh export>, or --force.')
+        print('          Re-run with --export (always build from the blend), or pass --glb <fresh'
+              ' export>.')
         return 2
 
     # -- 1. export ------------------------------------------------------------
@@ -407,6 +574,31 @@ def main() -> int:
                     HERE / 'blender_export_glb.py', '--', glb], 'export %s' % glb.name):
             return 1
 
+    # -- 2. NAV collision map -------------------------------------------------
+    # NAV_ proxy meshes are collision authoring, not visual content.  blender_nav_map.py
+    # evaluates their modifiers and emits native invisible_walkable/blocker placements.
+    if nav:
+        if not blend or not blend.exists():
+            print('nav     : build.nav needs the .blend (%s)' % blend)
+            return 1
+        # SHIP THE COLLISION UNITS, DO NOT REFERENCE EDITOR-ONLY RESOURCES (9H.124).
+        # level_editor/invisible_walkable and unwalkable are native units but are not guaranteed
+        # to be resident in the caves module; referencing their native names crashed the level
+        # load.  Copy their exact unit bytes into our package and point the map at custom paths.
+        for role in ('walkable', 'blocker'):
+            src = Path(nav.get('%s_source' % role) or '')
+            if not src.exists():
+                print('nav     : missing %s source unit %s' % (role, src))
+                return 1
+            dst = unit_dir / ('units_' + nav['%s' % role].replace('/', '_') + '.unit')
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, dst)
+            print('nav     : %s -> %s' % (src.name, dst.name))
+        if not run([blender, '--background', blend, '--python', HERE / 'blender_nav_map.py',
+                    '--', nav_map_file, nav.get('walkable'), nav.get('blocker')],
+                   'nav map %s' % nav_map_file.name):
+            return 1
+
     # -- 2. units -------------------------------------------------------------
     # PHYSICS BY ROLE: the config may name a template per role ("walkable", "collision", "none")
     # and per kind ("physics": {"Floor": "walkable"}); the object's NAME can override both with
@@ -421,6 +613,10 @@ def main() -> int:
     # removing bytes (the strip: route) crashed.  Read here, BEFORE the template loop below reuses the
     # name `spec` for a unit path.
     edits_by_kind = spec['build'].get('collider_edits') or {}
+    # BOUNDING-BOX COLLISION (FINDINGS 9H.114, route 1): per kind, `auto` or dx,dy,dz.  The
+    # unit builder turns it into a record-scale MULTIPLIER M = (desired - 0.05)/hull plus a
+    # 1/M mesh pre-scale, and writes build/collision_scales.json for the level stage.
+    boxes_by_kind = spec['build'].get('collision_boxes') or {}
 
     def resolve_template(path: str) -> str:
         """A template spec as build_own_units.py wants it: an absolute path, or strip:ABS."""
@@ -543,11 +739,30 @@ def main() -> int:
             resources.append({'type': 'unit', 'path': path,
                               'source': 'units/%s.unit' % path.replace('/', '_')})
         flagged = dev_name_overlaps(dmap, set(masters))
-        # the per-kind levers, re-keyed onto the dev keys
-        physics = {k: physics[dev_key_base(k)] for k in order if dev_key_base(k) in physics}
-        by_kind = {k: by_kind[dev_key_base(k)] for k in order if dev_key_base(k) in by_kind}
-        edits_by_kind = {k: edits_by_kind[dev_key_base(k)] for k in order
-                         if dev_key_base(k) in edits_by_kind}
+        # the per-kind levers, re-keyed onto the dev keys.  THE POLICY NAME IS base_name(dev_key),
+        # not dev_key: a dev key for a numbered variant is 'Plank.001', and the config's per-kind
+        # entry is 'Plank'.  Without the base_name step a box/template/role authored for 'Plank'
+        # silently missed every numbered plank (measured 2026-11-02).
+        def _policy_key(k: str) -> str:
+            """The config key a dev key resolves to: base name, and the mirror/bake suffix off.
+
+            Two suffixes are conventions, not identities: `.001`/`#326` (Blender) and `_mirror`
+            (the baked reflection variants, including `_mirror_x`/`_y`/`_xy`).  A box/template/role
+            authored for `Plank` must reach `Plank.001_mirror` as well, or half the quilt is left
+            out.
+            """
+            b = base_name(dev_key_base(k))
+            for suffix in ('_mirror_xy', '_mirror_x', '_mirror_y', '_mirror'):
+                if b.endswith(suffix):
+                    b = base_name(b[:-len(suffix)])
+                    break
+            return b
+        physics = {k: physics[_policy_key(k)] for k in order if _policy_key(k) in physics}
+        by_kind = {k: by_kind[_policy_key(k)] for k in order if _policy_key(k) in by_kind}
+        edits_by_kind = {k: edits_by_kind[_policy_key(k)] for k in order
+                         if _policy_key(k) in edits_by_kind}
+        boxes_by_kind = {k: boxes_by_kind[_policy_key(k)] for k in order
+                         if _policy_key(k) in boxes_by_kind}
         own = expanded
         spec = dict(spec)
         # BOTH halves of the expansion go in: the resources are what the bundle reads, and
@@ -558,7 +773,18 @@ def main() -> int:
         # KEEP EVERYTHING THAT IS NOT A UNIT.  This used to rebuild the list as level + units, which
         # silently dropped textures and materials - the bundle shipped without them and the level's
         # material override pointed at a resource that was not there (FINDINGS 9H.82).
-        spec['resources'] = [r for r in spec['resources'] if r['type'] != 'unit'] + resources
+        # THE ORIENTED COLLISION PROXIES ARE UNITS BUT NOT DEV KINDS: keep any resource whose
+        # path carries `collision_`, so the two zero-area proxy units survive the expansion.
+        spec['resources'] = [r for r in spec['resources']
+                             if r['type'] != 'unit' or 'collision_' in r.get('path', '')] \
+                            + resources
+        if nav:
+            for role in ('walkable', 'blocker'):
+                spec['resources'].append({
+                    'type': 'unit',
+                    'path': nav[role],
+                    'source': 'units/units_' + nav[role].replace('/', '_') + '.unit',
+                })
         # BESIDE the real one, not in build/: mod_bundle_builder.py resolves every R source
         # relative to the json's OWN directory, so a copy one level down would look
         # for units/ and the .level in the wrong place and fail on the first one.
@@ -587,6 +813,20 @@ def main() -> int:
     offsets_file = mod_dir / 'build' / 'unit_offsets.json'
     if offsets_file.exists():
         offsets_file.unlink()
+    # BBOX COLLISION SIDE-CAR (FINDINGS 9H.114): unit path -> the record-scale MULTIPLIER M that
+    # turns the template hull into the authored box.  Deleted up front for the same reason as the
+    # offsets: a stale entry from an earlier build must never be reused.
+    collision_scales_file = mod_dir / 'build' / 'collision_scales.json'
+    if collision_scales_file.exists():
+        collision_scales_file.unlink()
+    # THE RUNTIME COLLISION DATA FILE.  A `build.collision` block writes it AFTER the grid
+    # snap, so a stale file from the previous level must not survive a failed build: the mod
+    # would then spawn collision for a level that no longer exists.  Deleted up front, and
+    # written only when the whole build reaches the collision step.
+    collision_lua_file = collision_lua_target(build, mod_dir, level_res['path'])
+    if collision_lua_file and collision_lua_file.exists():
+        collision_lua_file.unlink()
+        print('collision: removed stale %s' % collision_lua_file)
     built_paths = []                       # the units THIS build actually built (see --built-unit)
     for u in own:
         # A KIND WITH NO TEMPLATE IS A NATIVE UNIT: the level references the GAME'S OWN resource
@@ -609,7 +849,15 @@ def main() -> int:
         mat_for_unit = _um.get(u['unit']) or _um.get('*')
         cmd = [sys.executable, HERE / 'build_own_units.py', glb, tpl,
                '%s=%s' % (u['base'], u['unit']), '--out', unit_dir,
-               '--mesh-frame=%s' % frame, '--offsets=%s' % offsets_file]
+               '--mesh-frame=%s' % frame, '--offsets=%s' % offsets_file,
+               '--collision-scales-out=%s' % collision_scales_file]
+        # NORMALIZED UNIT ORIGINS (2026-11-03): the level is a direct map of the GLB instances
+        # relative to LEVEL_ROOT.  Do NOT move each unit's mesh onto its template's collider box;
+        # that shift is what forced the level to subtract a rotated/scaled offset and split the
+        # mirrored planks.  The unit keeps the GLB object's own origin, so the record needs only
+        # the instance transform.  Collision templates remain the shared .unit resources.
+        if build.get('normalize_unit_origins'):
+            cmd.append('--no-collider-shift')
         # THE MESH-BLOCK STRING CAN BE PER UNIT.  `build.mesh_material` is the global swatch name (every
         # plank wears the wood), but a kind that keeps its NATIVE material must name the swatch THAT
         # material registers, or the lookup misses even though the footer is right.  The water is the
@@ -626,6 +874,11 @@ def main() -> int:
             cmd.append('--bind-material=%s=%s' % (u['base'], mat_for_unit))
         if dev:
             cmd.append('--dev-units')
+        # MARKER-ONLY RULE: in the oriented-proxy route the level records are the only
+        # colliders.  Every visual unit is forced to the no-collision trailer, even if its name
+        # carries `_walkable`/`_collision` or the config maps a role to a collider.
+        if str((build.get('collision') or {}).get('mode', 'none')).lower() in ('proxy', 'units'):
+            cmd.append('--force-none')
         for role, path in templates.items():
             # `strip:PATH` is a template spec, not a path: resolve only the inner path.
             # NOT `spec`: that name is the mod json's config dict, and this loop is in the same
@@ -649,6 +902,33 @@ def main() -> int:
         for base, ops in edits_by_kind.items():
             cmd.append('--collider-edit=%s=%s'
                        % (base, ','.join('%s:%s' % (k, v) for k, v in sorted(ops.items()))))
+        # BOUNDING-BOX COLLISION (FINDINGS 9H.114): `auto` uses the mesh's own bbox, a list is
+        # the wanted extents in engine units.  build_own_units turns it into the record scale
+        # and the inverse mesh pre-scale, and writes collision_scales.json for the level stage.
+        cb = boxes_by_kind.get(u['base'])
+        if cb is not None:
+            tsz = None
+            z_mode = 'center'
+            if isinstance(cb, dict):
+                tsz = cb.get('template_size')
+                z_mode = cb.get('z', 'center')
+                size = cb.get('size', 'auto')
+            else:
+                size = cb
+            if isinstance(size, (list, tuple)):
+                box_arg = ','.join('%g' % float(v) for v in size)
+            else:
+                box_arg = str(size)
+            cmd.append('--collision-box=%s' % box_arg)
+            if tsz:
+                cmd.append('--collision-template-size=%s'
+                           % ','.join('%g' % float(v) for v in tsz))
+            if z_mode != 'center':
+                cmd.append('--collision-z=%s' % z_mode)
+            print('collision: %s -> box %s%s%s' %
+                  (u['base'], box_arg,
+                   ' (template hull %s)' % tsz if tsz else '',
+                   ' z=%s' % z_mode if z_mode != 'center' else ''))
         if not run(cmd, 'unit %s  (template %s)' % (u['base'], tpl.name)):
             return 1
 
@@ -666,7 +946,17 @@ def main() -> int:
         want = _m64(footer_material)
         stamped = 0
         skip = [s.lower() for s in (build.get('footer_exclude') or [])]
+        # THE NAV UNITS ARE NATIVE COLLISION TEMPLATES SHIPPED VERBATIM.  Their footer hash is
+        # the unit's own material binding; stamping the level's wood material onto the blocker
+        # box would make the invisible collision proxy draw as our wood, and the byte-for-byte
+        # native collision unit would no longer be byte-for-byte native (9H.124).
+        nav_files = set()
+        if nav:
+            for role in ('walkable', 'blocker'):
+                nav_files.add('units_' + nav[role].replace('/', '_') + '.unit')
         for f in sorted(unit_dir.glob('*.unit')):
+            if f.name in nav_files:
+                continue
             # A UNIT THAT MUST KEEP ITS OWN MATERIAL IS EXCLUDED BY NAME.  The global stamp is right for
             # the bulk (every plank wears the wood), but some kinds are OUR units built from the author's
             # mesh and still need the GAME's material - the water is the case that exposed it:
@@ -696,6 +986,16 @@ def main() -> int:
     #   * build_materials.py always runs, so the patches are applied or the build stops;
     #   * every shipped material is then RE-READ and its diffuse/normal entries must point at
     #     textures this bundle actually ships.
+    # RECORD THE NODE -> UNIT MAPPING BEFORE THE MATERIAL STAGE.  dump_textures.py uses this map to
+    # tell a native LIB_ copy (exclude) from the author's custom LIB_ master (include, e.g. the
+    # chain).  Writing it after the units made the material stage read last build's map.
+    try:
+        import json as _json
+        _map = mod_dir / 'build' / 'unit_map.json'
+        _map.parent.mkdir(parents=True, exist_ok=True)
+        _map.write_text(_json.dumps({u['base']: u['unit'] for u in own}, indent=2) + '\n')
+    except Exception as exc:
+        print('units   : (could not record build/unit_map.json: %s)' % exc)
     wants_material = bool(build.get('material_clone')) or any(
         r.get('type') == 'material' for r in (spec.get('resources') or []))
     if wants_material:
@@ -781,15 +1081,6 @@ def main() -> int:
         cmd.append('--own-only')
     if args.offset:
         cmd += ['--offset', args.offset]   # a partial build places only what it ships
-    # RECORD THE NODE -> UNIT MAPPING the level is built with, so a location diff does not have to
-    # guess it from slugs or from the (hand-maintained, often stale) own_units list in the mod json.
-    try:
-        import json as _json
-        _map = mod_dir / 'build' / 'unit_map.json'
-        _map.parent.mkdir(parents=True, exist_ok=True)
-        _map.write_text(_json.dumps({u['base']: u['unit'] for u in own}, indent=2) + '\n')
-    except Exception as exc:
-        print('units   : (could not record build/unit_map.json: %s)' % exc)
     for u in own:
         cmd += ['--own-unit', '%s=%s' % (u['base'], u['unit'])]
         # NATIVELY-REFERENCED KINDS (FINDINGS 9H.51).  An own_unit with no template is not built
@@ -804,7 +1095,14 @@ def main() -> int:
                     '%s=%s' % (u['unit'], ','.join('%.6f' % float(v) for v in rf))]
             print("                  rotation fix %-24s %s   (native unit: its mesh is the game's)"
                   % (u['base'], [round(float(v), 4) for v in rf]))
+    if nav:
+        cmd += ['--nav-map', str(nav_map_file)]
     cmd += ['--unit-offsets', str(offsets_file)]
+    # BBOX COLLISION (FINDINGS 9H.114): the unit builder wrote the record scale each box needs;
+    # the level stage replaces every placement's scale with it (the mesh was pre-scaled by the
+    # inverse, so the visible level does not move).
+    if collision_scales_file.exists():
+        cmd += ['--collision-scales', str(collision_scales_file)]
     # THE PIECE'S OWN CELLS (FINDINGS 9H.62).  auto_scale: "cull" keeps only the placements inside
     # the box the quilt name declares and drops the rest (a prop palette parked beside the hall, a
     # reference rig).  fill/fit rescale instead, see snap_level_to_grid below.
@@ -817,12 +1115,28 @@ def main() -> int:
     if origin is not None:
         print('grid    : level origin = %s at engine (%.3f, %.3f, %.3f)'
               % (origin_node, origin[0], origin[1], origin[2]))
+    # ORIENTED COLLISION PROXIES: build the two zero-area units and the PRE-grid placement
+    # map before the level is written.  The records go through the same snap as the level,
+    # so a yawed rail/stair step gets an exact collider (unlike spawn_box's AABB).
+    proxy_map = None
+    if str((build.get('collision') or {}).get('mode', 'none')).lower() in ('proxy', 'units'):
+        ok, proxy_map = build_collision_proxies(glb, level_res['path'], mod_dir, build,
+                                                frame, quilt, origin, unit_dir)
+        if not ok:
+            return 1
+        pcfg = (build.get('collision') or {}).get('proxy') or {}
+        for key in ('walkable_unit', 'blocker_unit'):
+            p = pcfg.get(key)
+            if p and p not in built_paths:
+                built_paths.append(p)
     if str(quilt.get('auto_scale', 'none')).startswith('cull'):
         cmd += ['--quilt-cull', '%gx%g,%g' % (float(quilt.get('cells_ns', 1)),
                                               float(quilt.get('cells_ew', 1)),
                                               float(quilt.get('cell_units', 16)))]
+        for keep in quilt.get('keep_outside') or []:
+            cmd += ['--quilt-keep', str(keep)]
         if origin is not None:
-            cmd += ['--quilt-origin', '%.4f,%.4f' % (origin[0], origin[1])]
+            cmd += ['--quilt-origin=%.4f,%.4f' % (origin[0], origin[1])]
     cmd += ['--mesh-frame', frame]
     if frame != 'auto':
         # the placements' frame must agree with the meshes' or the orientation check treats the
@@ -831,6 +1145,8 @@ def main() -> int:
                                             # a scene whose flat meshes vote the wrong way otherwise
                                             # detects a different frame from the one the units were
                                             # built in, and every rotation comes out flipped.
+    if proxy_map:
+        cmd += ['--proxy-map', str(proxy_map)]
     for unit, mat in sorted((build.get('unit_materials') or {}).items()):
         cmd += ['--unit-material', '%s=%s' % (unit, mat)]
     # WHICH UNITS THIS BUILD ACTUALLY BUILT.  The level writer used to infer "ours" from corpus
@@ -851,7 +1167,15 @@ def main() -> int:
         return 1
 
     if build.get('quilt'):
-        snap_level_to_grid(level_out, build['quilt'], origin)   # cull happened in level_from_glb
+        snap_level_to_grid(level_out, build['quilt'], origin,
+                           mod_dir / 'build' / 'grid.json')   # cull happened in level_from_glb
+
+    # RUNTIME COLLISION (the `_walkable` quads / `_cbb` boxes).  It runs HERE, after the grid
+    # snap, so the map sees the same snap/scale the level records just received.  The output
+    # is a Lua mod table, not a bundle resource; the build prints where it went.
+    if not build_collision_data(glb, level_res['path'], mod_dir, build, frame,
+                                build.get('quilt') or {}, origin):
+        return 1
 
     # -- 4. bundle ------------------------------------------------------------
     out_dir = (mod_dir / 'build' / 'bundles' / name) if args.no_deploy else (deploy_dir / name)
