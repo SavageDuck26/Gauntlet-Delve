@@ -18249,3 +18249,41 @@ bit names; the shape switch cases beyond the observed box; and the `FUN_0067f250
 meaning.  No game behavior was changed in this pass.
 
 
+9H.141 THREE BUILD FIXES: DOUBLE ARRAYS, THE NATIVE FLOOR, AND THE CHAIN MATERIAL (2026-11-04)
+
+1. DOUBLE ARRAY MODIFIERS.  `caverock_floor_4c_4c.001` has TWO geometry-nodes Array
+   modifiers (both the group named "Array"; the first 7 elements, the second 2).  In the
+   .blend the full stack evaluates to 14 tiles (112 polys), but `blender_export_glb.py`
+   removes every Realize Instances node and then realises depsgraph instances, and the
+   depsgraph exposes only the FIRST array's matrices: measured 16 instances at only 8
+   positions, so the level drew the first row twice and the second row nowhere.
+
+   FIX: `realize_multi_array_hosts()` runs BEFORE `unrealize_geometry_instances()`.  For a
+   mesh host with 2+ array modifiers it evaluates the full stack (Realize intact), splits
+   the mesh into connected components, and makes one placement of the host's own mesh per
+   component (each copy shares the data, is tagged `gauntlet_instance_of`, and the host is
+   removed so its baked 14-tile mesh is not exported as one node).  Translation-only arrays
+   are handled; a component whose extents differ from the base mesh is logged and left
+   alone.  Measured: 28 placements from the multi-array hosts, the floor host replaced by
+   14 tiles at x 4..52, y 0 / -8.  `--no-multi-array` disables the pass.
+
+2. NATIVE FLOOR.  `LIB_caverock_floor_4c_4c` was being BUILT as a custom unit wearing a
+   template instead of referencing the game's own
+   `blocks/d01_caves/floors/caverock_floor_4c_4c`.  The export tree has
+   `named/blocks/d01_caves/floors/caverock_floor_4c_4c.unit`, and the config now carries it
+   as a native `own_units` entry (no template), exactly like the native walls.  Nothing is
+   built or shipped for it; the level uses the game's mesh, material and collider.  The
+   level now has 51 native records (was 36): the 14 floor tiles plus the master.
+
+3. CHAIN MATERIAL.  `Double Chain.001` is a separate kind (4 nodes, no LIB_ master of its
+   own) and fell through to the `unit_materials["*"]` default `materials/duckomp_wood`, so
+   the chain drew wood.  Its texture set is `medieval_metal_1`, whose clone is
+   `materials/duckomp_chain` with swatch `m_chains`.  Both maps now name the unit:
+   `unit_materials[units/custom/duckomp_room/double_chain_001] = materials/duckomp_chain`
+   and `unit_mesh_material[...] = m_chains`.  The built unit carries the chain hash
+   0x9de9aef2 and NOT the wood hash 0xa7303f91.
+
+REBUILD: 495 GLB nodes (was 501), 467 level records (416 custom + 51 native), 36 walkable
+planes + 6 blocker boxes, bundle 8,167,599 B, `check_deployed_bundle.py` OK.
+
+

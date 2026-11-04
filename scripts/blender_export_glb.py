@@ -127,6 +127,133 @@ import mathutils  # noqa: E402  (Blender always provides it)
 REFLECT_X = mathutils.Matrix.Diagonal((-1.0, 1.0, 1.0, 1.0))
 
 
+def realize_multi_array_hosts():
+    """Complete a STACKED array instead of collapsing it onto the first modifier (2026-11-04).
+
+    `unrealize_geometry_instances` removes the Realize Instances node so the depsgraph exposes
+    instances.  That is right for a SINGLE array (the wall rows) and for curve scattering, but a
+    host with TWO array modifiers exposes only the FIRST array's matrices: the second array's
+    copies land on the same positions.  Measured on `caverock_floor_4c_4c.001`: the evaluated
+    stack is 14 tiles, but the depsgraph handed back 16 instances at only 8 positions, so the
+    level drew the first array twice and the second array nowhere.
+
+    Evaluate the FULL stack instead (Realize still intact at this point), split the resulting mesh
+    into connected components, and make one placement of the host's own mesh per component.  Each
+    copy shares the host's mesh data, so the build sees them as instances of that unit, and the
+    host itself is removed so its baked mesh is not exported as one giant node.
+
+    Translation-only arrays are handled.  A component whose extents do not match the base mesh is a
+    rotated/scaled array; it is logged and the host is left for the old instance pass rather than
+    emitting a wrong transform.
+    """
+    import bmesh
+    import collections
+
+    def _bbox(points):
+        xs = [p[0] for p in points]
+        ys = [p[1] for p in points]
+        zs = [p[2] for p in points]
+        return (max(xs) - min(xs), max(ys) - min(ys), max(zs) - min(zs))
+
+    def _close(a, b, tol=1e-3):
+        return all(abs(x - y) <= tol for x, y in zip(a, b))
+
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    coll = bpy.data.collections.get('_instances')
+    if coll is None:
+        coll = bpy.data.collections.new('_instances')
+        bpy.context.scene.collection.children.link(coll)
+
+    made = 0
+    for obj in list(bpy.data.objects):
+        if obj.type != 'MESH' or obj.data is None:
+            continue
+        arrays = [m for m in obj.modifiers
+                  if m.type == 'NODES' and getattr(m, 'node_group', None) is not None
+                  and any(n.bl_idname == 'GeometryNodeInstanceOnPoints'
+                          for n in m.node_group.nodes)]
+        if len(arrays) < 2:
+            continue
+        if any(m.type == 'MIRROR' for m in obj.modifiers):
+            log('multi-array %s: SKIPPED (MIRROR present; a stacked array and a mirror cannot be '
+                'composed here yet)' % obj.name)
+            continue
+
+        eo = obj.evaluated_get(dg)
+        me = eo.to_mesh()
+        if me is None or not me.polygons:
+            eo.to_mesh_clear()
+            continue
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bm.faces.ensure_lookup_table()
+        parent = list(range(len(bm.faces)))
+
+        def find(a):
+            while parent[a] != a:
+                parent[a] = parent[parent[a]]
+                a = parent[a]
+            return a
+
+        def union(a, b):
+            ra, rb = find(a), find(b)
+            if ra != rb:
+                parent[rb] = ra
+
+        for edge in bm.edges:
+            faces = [f.index for f in edge.link_faces]
+            for i in range(1, len(faces)):
+                union(faces[0], faces[i])
+        comps = collections.defaultdict(list)
+        for face in bm.faces:
+            comps[find(face.index)].append(face)
+
+        base = obj.data
+        base_c = sum((mathutils.Vector(v.co) for v in base.vertices), mathutils.Vector())
+        base_c /= max(1, len(base.vertices))
+        base_ext = _bbox([tuple(v.co) for v in base.vertices])
+        host_mw = obj.matrix_world.copy()
+        host_unit = obj.get('gauntlet_unit') or obj.name
+        index, skipped = 0, False
+        for faces in comps.values():
+            verts = [mathutils.Vector(v.co) for f in faces for v in f.verts]
+            if not verts:
+                continue
+            center = sum(verts, mathutils.Vector()) / len(verts)
+            ext = _bbox([tuple(v) for v in verts])
+            if not _close(ext, base_ext):
+                log('multi-array %s: component extent %s != base %s - skipped (a rotated/scaled '
+                    'array is not handled here)' % (obj.name, ext, base_ext))
+                skipped = True
+                break
+            dup = obj.copy()                        # shares the DATA and copies custom props
+            dup.data = obj.data
+            for mod in list(dup.modifiers):
+                dup.modifiers.remove(mod)
+            dup.parent = None
+            dup.matrix_world = host_mw @ mathutils.Matrix.Translation(center - base_c)
+            dup.name = '%s_inst' % obj.name if index == 0 else '%s_inst.%03d' % (obj.name, index)
+            dup['gauntlet_instance_of'] = obj.name
+            dup['gauntlet_unit'] = host_unit
+            dup['gauntlet_instance_content'] = True
+            if dup.get('gauntlet_master') is not None:
+                del dup['gauntlet_master']
+            coll.objects.link(dup)
+            made += 1
+            index += 1
+        eo.to_mesh_clear()
+        bm.free()
+        if not skipped:
+            # The host's baked mesh would otherwise export as ONE 14-tile node and the level
+            # would place that whole floor at one transform.
+            bpy.data.objects.remove(obj, do_unlink=True)
+    if made:
+        log('multi-array hosts: %d placement(s) from connected components - the FULL stack is '
+            'emitted, not just the first array modifier' % made)
+    return made
+
+
 def baked_reflection(obj, local_matrix, at_world):
     """A copy of `obj` whose MESH carries the reflection, so its transform stays positive.
 
@@ -556,6 +683,11 @@ def main():
         if baked:
             log('baked %d curve host(s) to mesh (%s) - the glTF exporter cannot write curve geometry'
                 % (baked, ', '.join(bake_patterns)))
+    # STACKED ARRAYS FIRST: this needs the Realize Instances nodes intact, because it evaluates the
+    # full modifier stack and splits the result into placements.  Doing it after the unrealize pass
+    # is what collapsed the second array onto the first (2026-11-04).
+    if '--no-multi-array' not in argv:
+        realize_multi_array_hosts()
     if '--no-unrealize' not in argv:
         unrealize_geometry_instances()
     if '--no-realize' not in argv:
