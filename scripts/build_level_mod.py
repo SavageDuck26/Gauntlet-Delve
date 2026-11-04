@@ -1097,6 +1097,33 @@ def main() -> int:
                   % (u['base'], [round(float(v), 4) for v in rf]))
     if nav:
         cmd += ['--nav-map', str(nav_map_file)]
+
+    # NATIVE UNIT CORRECTIONS (2026-11-04).  A native unit's mesh is the game's own, so its pivot
+    # and its scale can differ from the author's GLB mesh: caverock_floor_4c_4c is corner-anchored
+    # while the author's tile is centred, and the imported jaw meshes are ~1.87x the native ones
+    # with the node scale stacked on top.  Merge the config maps into the two files the level
+    # already consumes: unit_offsets is SUBTRACTED from the placement (record()), and
+    # collision_scales MULTIPLIES the record scale.
+    def merge_native_map(path: Path, extra: dict):
+        data = {}
+        if path.exists():
+            try:
+                data = json.loads(path.read_text())
+            except Exception:
+                data = {}
+            if isinstance(data, dict) and 'units' in data:
+                data = data['units']
+        data.update({k: v for k, v in (extra or {}).items() if not k.startswith('_')})
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data, indent=1) + '\n')
+        return len(data)
+
+    n_off = merge_native_map(offsets_file, build.get('native_offsets'))
+    n_scl = merge_native_map(collision_scales_file, build.get('native_scales'))
+    if n_off or n_scl:
+        print('native  : %d origin offset(s), %d scale correction(s) merged for the level'
+              % (n_off, n_scl))
+
     cmd += ['--unit-offsets', str(offsets_file)]
     # BBOX COLLISION (FINDINGS 9H.114): the unit builder wrote the record scale each box needs;
     # the level stage replaces every placement's scale with it (the mesh was pre-scaled by the

@@ -18287,3 +18287,27 @@ REBUILD: 495 GLB nodes (was 501), 467 level records (416 custom + 51 native), 36
 planes + 6 blocker boxes, bundle 8,167,599 B, `check_deployed_bundle.py` OK.
 
 
+9H.142 NATIVE UNIT CORRECTIONS: THE FLOOR PIVOT, THE JAW SCALE, AND THE TOP TEXTURE (2026-11-04)
+
+1. FLOOR PIVOT.  `props/.../caverock_floor_4c_4c.unit` is corner-anchored (0,0,0)..(8,8,0);
+   the author's tile mesh is centred (-4..4).  The level placed the native unit at the tile
+   centre, so it drew from the centre to +8 - half a floor east/north.  `native_offsets`
+   maps the unit to [4,4,0]; `build_level_mod.merge_native_map()` merges it into
+   `unit_offsets.json`, and `level_from_glb.record()` subtracts R*(d*s) from the placement.
+   The 14 floor records now start at x 0 with the quilt x scale, covering the authored tiles.
+
+2. JAW SCALE.  The author's imported jaw/top mesh is 1.869x the game's native mesh, and the
+   GLB node scale (1.906) is stacked on top: the native jaw drawn at 1.906 was ~half the
+   authored size.  `native_scales` maps both native jaw units to 1.87 (the GLB mesh / native
+   mesh extent ratio); merged into `collision_scales.json`, so record scale = node scale x
+   1.87 = 3.56 (x4.07 with the quilt's x scale).  The native mesh centres x 1.869 match the
+   GLB mesh centres exactly, so no pivot offset is needed.
+
+3. TOP TEXTURE.  `props/d01_caves/caves_dragon_skull_01_top.unit` is shipped by the game, so
+   the top is now a native `own_units` entry; built as a custom unit it wore the wood
+   default.  The bundle ships no custom jaw/top resources.
+
+REBUILD: 467 level records (415 custom + 52 native), 36 walkable + 6 blockers, bundle
+8,085,262 B, md5 57efd75ee1a09251195d79e9f25d0b14, `check_deployed_bundle.py` OK.
+
+
