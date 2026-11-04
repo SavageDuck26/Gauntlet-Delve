@@ -228,15 +228,58 @@ def snap_level_to_grid(level_path, quilt, origin=None, grid_out=None):
             struct.pack_into('<fff', blob, slot, sx * fx, sy * fy, sz)
         print('grid    : auto-scaled %s by x %.4f, y %.4f (per-placement scale included)'
               % (mode, fx, fy))
-    # GUARD (FINDINGS 9H.65).  The per-unit POINTER TABLE starts 24 bytes past the record table and
-    # is read one entry per unit; an entry is used as a pointer and memcpy'd from.  Writing the last
-    # record's transform lead anywhere else silently overwrites the first entry and the level dies
-    # in memcpy (0xC0000005 in FUN_005fea30) with nothing in the log.  Prove it is still zero.
+    # GUARD (FINDINGS 9H.65, extended 2026-11-04).  The per-unit POINTER TABLE starts 24 bytes past
+    # the record table and is read one entry per unit; an entry is used as a pointer and memcpy'd
+    # from.  Writing the last record's transform lead anywhere else silently overwrites the first
+    # entry and the level dies in memcpy (0xC0000005 in FUN_005fea30) with nothing in the log.
+    #
+    # IT IS NO LONGER ALL ZEROS.  A camera marker needs a property list, so its entry is the
+    # ABSOLUTE file offset of that list (FINDINGS 9H.143).  The snap only rewrites positions and
+    # scales - the file size and the section layout do not move - so the offsets stay valid.  The
+    # old "must be zero" test would refuse every camera build; instead, prove every nonzero entry
+    # points into the data area (after this table, before the metadata section h[14]) and that its
+    # property list parses and ends inside that area.  Anything else still refuses.
     ptr = struct.unpack_from('<I', blob, 12)[0]
-    if set(blob[ptr:ptr + 4 * count]) != {0}:
-        raise SystemExit('grid    : REFUSING - the per-unit pointer table at %d is not zero after '
-                         'the transform rewrite; the level would crash on load (9H.23.2/9H.65).'
-                         % ptr)
+    meta_at = struct.unpack_from('<I', blob, 56)[0]      # h[14], the metadata start
+    data_lo = ptr + 4 * count
+    bad_ptr = []
+    data_units = 0
+    for i in range(count):
+        off = struct.unpack_from('<I', blob, ptr + 4 * i)[0]
+        if not off:
+            continue
+        data_units += 1
+        if not (data_lo <= off < meta_at and off + 4 <= len(blob)):
+            bad_ptr.append((i, off, 'outside the data area'))
+            continue
+        try:
+            nprops = struct.unpack_from('<I', blob, off)[0]
+            if nprops > 256:
+                raise ValueError('property count %d' % nprops)
+            q = off + 4
+            for _ in range(nprops):
+                ac, _key, typ = struct.unpack_from('<III', blob, q)
+                q += 12
+                if ac > 4096:
+                    raise ValueError('array count %d' % ac)
+                if typ in (1, 2):
+                    q += 4 * ac
+                elif typ == 3:
+                    for _j in range(ac):
+                        ln = struct.unpack_from('<I', blob, q)[0]
+                        q += 4 + ((ln + 3) & ~3)
+                else:
+                    raise ValueError('type %d' % typ)
+                if q > meta_at:
+                    raise ValueError('list overruns the metadata section')
+        except Exception as exc:
+            bad_ptr.append((i, off, str(exc)))
+    if bad_ptr:
+        raise SystemExit('grid    : REFUSING - %d unit-data pointer(s) do not resolve: %r.  The '
+                         'level would crash on load (9H.23.2/9H.65).' % (len(bad_ptr), bad_ptr[:3]))
+    if data_units:
+        print('grid    : kept %d unit-data pointer(s) (camera/marker property lists after the '
+              'table); every list parses inside the data area' % data_units)
     level_path.write_bytes(bytes(blob))
 
     # RECORD THE TRANSFORM, so a location diff is exact instead of fitted (diff_locations.py).
@@ -257,6 +300,11 @@ def snap_level_to_grid(level_path, quilt, origin=None, grid_out=None):
     lo = [1e18] * 3
     hi = [-1e18] * 3
     for i in range(count):
+        # A unit with per-instance data is LOGIC, not visual content: the camera marker's volume
+        # deliberately reaches a margin past the walkable so the party at the edge is still inside
+        # it.  Counting it made the piece look like it overlapped its neighbours.
+        if struct.unpack_from('<I', blob, ptr + 4 * i)[0]:
+            continue
         for k, off in enumerate((0x30, 0x34, 0x38)):
             v, = struct.unpack_from('<f', blob, 128 + i * 72 + off)
             lo[k] = min(lo[k], v)
@@ -495,6 +543,8 @@ def main() -> int:
     name = spec['name']
     nav = build.get('nav') or {}
     nav_map_file = mod_dir / 'build' / 'nav_instances.json'
+    camera = build.get('camera') or {}
+    camera_map_file = mod_dir / 'build' / 'camera.json'
 
     level_res = next(r for r in spec['resources'] if r['type'] == 'level')
     # QUILT PIECES (FINDINGS 17.16).  A level named
@@ -597,6 +647,20 @@ def main() -> int:
         if not run([blender, '--background', blend, '--python', HERE / 'blender_nav_map.py',
                     '--', nav_map_file, nav.get('walkable'), nav.get('blocker')],
                    'nav map %s' % nav_map_file.name):
+            return 1
+
+    # -- 2b. CAMERA NODES -----------------------------------------------------
+    # The author's NAV_camera_node is an ENGINE CAMERA VOLUME, and it lives in the .blend.  Do
+    # NOT re-export the whole GLB just to pick it up: that renumbers the realized instance nodes
+    # and would rebuild the level on different unit keys.  The probe reads only the camera
+    # anchors and the quilt's walkable AABB; level_from_glb writes them as native
+    # gameobjects/room_marker/room_marker records with camera_marker=true (FINDINGS 9H.143).
+    if camera:
+        if not blend or not blend.exists():
+            print('camera  : build.camera needs the .blend (%s)' % blend)
+            return 1
+        if not run([blender, '--background', blend, '--python', HERE / 'blender_camera_map.py',
+                    '--', camera_map_file], 'camera map %s' % camera_map_file.name):
             return 1
 
     # -- 2. units -------------------------------------------------------------
@@ -1097,6 +1161,8 @@ def main() -> int:
                   % (u['base'], [round(float(v), 4) for v in rf]))
     if nav:
         cmd += ['--nav-map', str(nav_map_file)]
+    if camera:
+        cmd += ['--camera-map', str(camera_map_file)]
 
     # NATIVE UNIT CORRECTIONS (2026-11-04).  A native unit's mesh is the game's own, so its pivot
     # and its scale can differ from the author's GLB mesh: caverock_floor_4c_4c is corner-anchored

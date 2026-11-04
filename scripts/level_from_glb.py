@@ -769,6 +769,53 @@ def to_engine_position(t: List[float], deg_pos: int) -> List[float]:
     return x_rot(deg_pos, t)
 
 
+def _node_world_aabb(js: dict, node: dict):
+    """A mesh node's world AABB in the FILE frame, or None when it has no mesh.
+
+    The level export is flat - level_from_glb reads each node's own translation/rotation/scale and
+    nothing above it - so this is the same TRS the placement path uses.  Every accessor's min/max
+    box is transformed by ALL EIGHT corners: a node rotation that is not a multiple of 90 degrees
+    would otherwise give an AABB that is too small.  The camera marker's mesh is a cube, and the
+    quilt's NAV walkable planes are quads, so this is exact for both.
+    """
+    if 'mesh' not in node:
+        return None
+    t = [float(v) for v in node.get('translation', [0.0, 0.0, 0.0])]
+    q = tuple(float(v) for v in node.get('rotation', [0.0, 0.0, 0.0, 1.0]))
+    s = [float(v) for v in node.get('scale', [1.0, 1.0, 1.0])]
+    pts = []
+    for prim in js['meshes'][node['mesh']]['primitives']:
+        acc = js['accessors'][prim['attributes']['POSITION']]
+        lo, hi = acc.get('min'), acc.get('max')
+        if lo is None or hi is None:
+            vs = accessor_vec3(js, prim['attributes']['POSITION'])
+            if not vs:
+                continue
+            lo = [min(v[i] for v in vs) for i in range(3)]
+            hi = [max(v[i] for v in vs) for i in range(3)]
+        for mask in range(8):
+            v = [lo[0] if (mask >> 0) & 1 else hi[0],
+                 lo[1] if (mask >> 1) & 1 else hi[1],
+                 lo[2] if (mask >> 2) & 1 else hi[2]]
+            v = [v[i] * s[i] for i in range(3)]
+            v = quat_rotate(q, v)
+            pts.append([v[i] + t[i] for i in range(3)])
+    if not pts:
+        return None
+    return ([min(p[i] for p in pts) for i in range(3)],
+            [max(p[i] for p in pts) for i in range(3)])
+
+
+def _engine_aabb(lo, hi, deg_pos: int):
+    """The same box after the file -> engine frame change, as an axis-aligned box."""
+    pts = []
+    for mask in range(8):
+        corner = [lo[0] if (mask >> 0) & 1 else hi[0],
+                  lo[1] if (mask >> 1) & 1 else hi[1],
+                  lo[2] if (mask >> 2) & 1 else hi[2]]
+        pts.append(to_engine_position(corner, deg_pos))
+    return ([min(p[i] for p in pts) for i in range(3)],
+            [max(p[i] for p in pts) for i in range(3)])
 
 
 MIRROR_POSITIVE = bool(int(__import__("os").environ.get("MIRROR_POSITIVE", "0")))
@@ -970,6 +1017,42 @@ SCRATCH_SKELETON = HERE.parent / 'assets' / 'exports-samples' / 'samples' / \
     'level_24abcdf4b1fb4d4a.level'
 
 
+# THE CAMERA NODE (2026-11-04).  A camera node is the game's own
+# gameobjects/room_marker/room_marker unit carrying per-instance unit data `camera_marker`
+# (FINDINGS 9H.143).  The marker mesh is a corner-anchored 0..1 cube, so a placement's scale IS
+# the camera volume and its position is the volume's min corner.  The two data keys are the high
+# 32 bits of MurmurHash64A(name), which is what the engine's property table stores.
+CAMERA_MARKER_UNIT = 'gameobjects/room_marker/room_marker'
+CAMERA_MARKER_KEY = 0xe6980d80          # MurmurHash64A('camera_marker') >> 32
+UNIT_DATA_ID_KEY = 0xb0d09cc7           # MurmurHash64A('id') >> 32
+CAMERA_NODE_PREFIX = 'nav_camera'       # NAV_camera_node (the author's volume marker)
+
+
+def encode_unit_properties(props) -> bytes:
+    """One unit's property list, exactly the format the level's post-table section uses.
+
+    `props` is a list of (key_hash, type, values).  Type 1 is a uint32 (bools are 0/1), 2 a
+    float32, 3 a string stored as u32 length INCLUDING the null and padded to 4 bytes.  The
+    list starts with the property COUNT; the unit's pointer-table entry is the absolute file
+    offset of this list.  Measured against room_caves_floor_adventure_3.level, whose 96 data
+    records parse exactly this way.
+    """
+    out = bytearray(struct.pack('<I', len(props)))
+    for key, typ, values in props:
+        out += struct.pack('<III', len(values), int(key), int(typ))
+        for value in values:
+            if typ == 1:
+                out += struct.pack('<I', int(value) & 0xffffffff)
+            elif typ == 2:
+                out += struct.pack('<f', float(value))
+            elif typ == 3:
+                raw = str(value).encode('latin1') + b'\x00'
+                out += struct.pack('<I', len(raw)) + raw + b'\x00' * (-len(raw) % 4)
+            else:
+                raise ValueError('unsupported unit-data type %r' % (typ,))
+    return bytes(out)
+
+
 def encode_metadata(entries) -> bytes:
     """The metadata list: u32 count, then per entry hashCount, hashes, type, value.
 
@@ -1048,14 +1131,28 @@ def write_scratch_level(records, out: Path, skeleton: Path, metadata: bytes = No
     records = [dict(r) for r in records]
     n = len(records)
     table_end = 128 + n * ENTITY_RECORD_SIZE
+    # UNIT DATA (FINDINGS 9H.143).  The section u32[3] names is the per-unit POINTER TABLE:
+    # one ABSOLUTE file offset per unit, 0 meaning "no data", and the property lists follow the
+    # table, before the metadata section (h[14]).  Every shipped level that carries data uses
+    # exactly this layout (room_caves_floor_adventure_3.level: n=417, table at 30176, first
+    # record at 31844 = 30176 + 4*417).  The camera marker's `camera_marker` flag lives here.
+    data = bytearray()
+    data_at = {}
+    for i, rec in enumerate(records):
+        ud = rec.get('_unit_data')
+        if ud:
+            data_at[i] = len(data)
+            data += ud
     # Section offsets, laid out in the skeleton's order.  The per-unit pointer table is the
-    # ONLY other section that scales with the unit count - 4 bytes per unit, all zero, which
-    # the loader skips (see the note above: it is read one entry per unit and each value is
-    # used as a pointer).
+    # ONLY other section whose size scales with the unit count (4 bytes per unit); the data
+    # records after it are variable and move the metadata and everything after them.
     tail_at = table_end
     perunit_at = tail_at + len(sk['tail24'])
-    perunit = b'\x00' * (4 * n)
-    meta_at = perunit_at + len(perunit)
+    data_start = perunit_at + 4 * n
+    perunit = bytearray(4 * n)
+    for i, rel in data_at.items():
+        struct.pack_into('<I', perunit, i * 4, data_start + rel)
+    meta_at = data_start + len(data)
     zero8_at = meta_at + len(meta)
     rec56_at = zero8_at + len(sk['zero8'])
     zeros24b_at = rec56_at + len(sk['rec56'])
@@ -1076,7 +1173,7 @@ def write_scratch_level(records, out: Path, skeleton: Path, metadata: bytes = No
         blob[128 + i * ENTITY_RECORD_SIZE:128 + (i + 1) * ENTITY_RECORD_SIZE] = \
             _encode_entity(rec)
     off = table_end
-    for part in (sk['tail24'], perunit, meta, sk['zero8'], sk['rec56'],
+    for part in (sk['tail24'], bytes(perunit), bytes(data), meta, sk['zero8'], sk['rec56'],
                  sk['zeros24b'], sk['zeros16'], sk['render256']):
         blob[off:off + len(part)] = part
         off += len(part)
@@ -1213,10 +1310,23 @@ def write_scratch(placed, out: Path, skeleton: Path, shading: Optional[str] = No
                   collision_scales: Optional[Dict[str, list]] = None,
                   default_material: Optional[str] = None,
                   unit_materials: Optional[Dict[str, str]] = None,
-                  proxy_map: Optional[Path] = None) -> int:
+                  proxy_map: Optional[Path] = None,
+                  camera_markers: Optional[List[dict]] = None) -> int:
     """Build a level that is ONLY our content, and say what went into it."""
     if proxy_map:
         placed = append_proxy_placements(placed, proxy_map)
+    if camera_markers:
+        # THE CAMERA NODES GO IN AFTER THE CULL/CAP: a camera volume is logic, not decoration,
+        # and must never be dropped because the body was tight.  Each one is already in the
+        # engine frame (see camera_markers()), so `record()` writes its AABB unchanged.
+        placed = list(placed) + [dict(m) for m in camera_markers]
+        for m in camera_markers:
+            lo, hi = m['t'], [m['t'][i] + m['s'][i] for i in range(3)]
+            print('  camera : %s -> native %s, volume [%.2f..%.2f, %.2f..%.2f, %.2f..%.2f]'
+                  % (m.get('camera_id') or m.get('node') or 'NAV_camera_node', CAMERA_MARKER_UNIT,
+                     lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]))
+            print('           camera_marker=true, id=%r - selected only while the party is '
+                  'inside this box' % (m.get('camera_id') or m.get('node') or 'NAV_camera_node'))
     paths = unit_paths()
     corpus = shipped_material_map()
     offsets = unit_offsets or {}
@@ -1299,7 +1409,13 @@ def write_scratch(placed, out: Path, skeleton: Path, shading: Optional[str] = No
         # `units/custom/duckomp_room/standing_plank`, so the override never applied and the test that
         # "proved" a material override does not work was testing nothing.  `*` applies to every kind,
         # which is what a one-material mod actually wants.
-        if p['unit'] in native_paths:
+        is_camera = bool(p.get('camera_marker'))
+        if is_camera:
+            # THE MARKER'S MATERIAL IS 0 IN EVERY SHIPPED LEVEL THAT PLACES ONE.  The unit has
+            # its own (editor-only) material; an override is what made similar native units
+            # draw wrong before (FINDINGS 9H.142's top jaw).
+            mat = '0x%016x' % 0
+        elif p['unit'] in native_paths:
             # NATIVE: no material override; the engine takes the unit's own material.
             mat = '0x%016x' % 0
         else:
@@ -1331,6 +1447,31 @@ def write_scratch(placed, out: Path, skeleton: Path, shading: Optional[str] = No
             audit['kinds'][key] = audit['kinds'].get(key, 0) + 1
         if err > ORIENT_TOL_DEG:
             audit['bad'].append((p.get('node') or p['unit'], err))
+        if p.get('engine_frame'):
+            # A NATIVE MARKER WHOSE POSITION/SCALE ARE ALREADY AN ENGINE-FRAME AABB.  The
+            # room_marker mesh is a 0..1 cube in the ENGINE's frame, so an identity record
+            # rotation and position=min / scale=size is exactly the authored box; running the
+            # node's file-frame TRS through to_engine_* would rotate and re-order the axes a
+            # second time.  There is no collider offset to undo for a native unit.
+            rec = {
+                'entity_id': '0x%016x' % _scratch_id(p['unit'], i),
+                'template_hash': '0x%016x' % murmur64(p['unit']),
+                'material_hash': mat,
+                'position': list(p['t']),
+                'rotation': rot,
+                'scale': list(p['s']),
+                '_unused': '00' * 8,
+            }
+            if is_camera:
+                # camera_marker=true is what makes DungeonManager:check_for_room_markers() build
+                # the node; `id` is its name (and what debug_name prints).  The string is padded
+                # by encode_unit_properties, exactly like the shipped `id` values.
+                rec['_unit_data'] = encode_unit_properties([
+                    (CAMERA_MARKER_KEY, 1, [1]),
+                    (UNIT_DATA_ID_KEY, 3,
+                     [str(p.get('camera_id') or p.get('node') or 'NAV_camera_node')]),
+                ])
+            return rec
         # THE COLLIDER SHIFT, UNDONE (FINDINGS 9H.41).  build_own_units.py moves a unit's mesh
         # onto the template's collider box, because the collider is anchored in the UNIT'S frame -
         # it is compiled into the template and follows the placement, so only the mesh can move.
@@ -1814,6 +1955,7 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
           default_material: Optional[str] = None,
           unit_materials: Optional[Dict[str, str]] = None,
           nav_map: Optional[Path] = None,
+          camera_map: Optional[Path] = None,
           proxy_map: Optional[Path] = None) -> int:
     js = read_glb(glb)
     by_base = load_names()
@@ -1987,6 +2129,24 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
                   ' whose entity is already placed' % merged)
 
     placed: List[dict] = []
+    # NAV_camera_*: camera-volume anchors, not visual units.  Read from ALL GLB nodes, so an
+    # Empty works as well as the cube (the marker's own mesh only supplies its anchor height).
+    # A --camera-map probe takes precedence: it carries the anchors AND the walkable AABB from
+    # the .blend, which lets the camera be authored without re-exporting the visual GLB.
+    camera_nodes: List[dict] = []
+    camera_walk = None
+    if camera_map:
+        doc = json.loads(Path(camera_map).read_text())
+        camera_nodes = [{'name': str(n.get('name') or 'NAV_camera_node'),
+                         '_aabb': ([float(v) for v in n['min']],
+                                   [float(v) for v in n['max']])}
+                        for n in doc.get('nodes', [])]
+        camera_walk = doc.get('walkable')
+        print('  camera : %d anchor(s) from %s (blend probe)'
+              % (len(camera_nodes), Path(camera_map).name))
+    else:
+        camera_nodes = [n for n in js.get('nodes', [])
+                        if CAMERA_NODE_PREFIX in str(n.get('name', '')).lower()]
     unresolved: Dict[str, int] = {}
     orphan_nodes: List[str] = []          # orphaned LIB_ masters: [WARN]ed, never placed (9H.54)
     # NODES THE AUTHOR MARKED AS NOT PART OF THE BUILD (an object whose name carries one of
@@ -2036,6 +2196,10 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
             continue
         if str(node.get('name', '')).startswith('NAV_'):
             # NAV_ meshes are collision proxies consumed through --nav-map, never visual units.
+            # A NAV_camera_* one is not a proxy at all: it is a per-quilt camera volume, turned
+            # into a native room_marker with camera_marker=true further down (FINDINGS 9H.143).
+            # It is already in camera_nodes (read from every node, mesh or Empty), so only the
+            # visual skip happens here.
             ignored_names.append(node.get('name', '') + ' (NAV proxy)')
             continue
         if (node.get('extras') or {}).get('gauntlet_instanced') \
@@ -2121,6 +2285,81 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
             q = list(_qmul(tuple(q), tuple(fix)))
             orient['fixed'] = orient.get('fixed', 0) + 1
         placed.append({'unit': path, 't': t, 'q': q, 's': s, 'node': node.get('name', '')})
+
+    # THE PER-QUILT CAMERA VOLUMES (2026-11-04, FINDINGS 9H.143).  A NAV_camera_* node is the
+    # author's ANCHOR, not a volume: the engine's camera node is an AABB, and the marker is only
+    # selected while the party is inside it.  So the node's x/z becomes the volume's CENTRE and
+    # the volume's extent comes from the quilt's own `_walkable` planes, with the up axis spanning
+    # the floor to the camera node's height.  That is the "active per-quilt camera" the author
+    # asked for: the camera follows the party while it is on this piece, and the block node keeps
+    # working outside it.
+    camera_markers: List[dict] = []
+    if camera_nodes:
+        walk_lo = [math.inf] * 3
+        walk_hi = [-math.inf] * 3
+        if camera_walk:
+            # The blend probe already evaluated every *_walkable* mesh, including modifiers and
+            # mirror copies, and converted the union to the GLB frame.
+            walk_lo = [float(v) for v in camera_walk['min']]
+            walk_hi = [float(v) for v in camera_walk['max']]
+            print('  camera : walkable footprint from the blend probe: x %.2f..%.2f  north %.2f..%.2f'
+                  '  up %.2f..%.2f' % (walk_lo[0], walk_hi[0], walk_lo[2], walk_hi[2],
+                                      walk_lo[1], walk_hi[1]))
+        else:
+            for node in js.get('nodes', []):
+                name = str(node.get('name', ''))
+                if '_walkable' not in name.lower():
+                    continue
+                ex = node.get('extras') or {}
+                if ex.get('gauntlet_master') and not ex.get('gauntlet_nav'):
+                    continue                  # a palette master, not a placement
+                if ex.get('gauntlet_instanced'):
+                    continue                  # the host of instances, not the instances
+                ab = _node_world_aabb(js, node)
+                if not ab:
+                    continue
+                lo, hi = ab
+                for k in range(3):
+                    walk_lo[k] = min(walk_lo[k], lo[k])
+                    walk_hi[k] = max(walk_hi[k], hi[k])
+        for node in camera_nodes:
+            name = str(node.get('name', ''))
+            ab = node.get('_aabb') or _node_world_aabb(js, node)
+            if ab:
+                cam_lo, cam_hi = ab
+            else:                             # an Empty: its origin still anchors the volume
+                t = [float(v) for v in node.get('translation', [0.0, 0.0, 0.0])]
+                cam_lo = [t[0] - 0.5, t[1] - 0.5, t[2] - 0.5]
+                cam_hi = [t[0] + 0.5, t[1] + 0.5, t[2] + 0.5]
+            if walk_lo[0] == math.inf:
+                print('  camera : WARNING - %s has no _walkable mesh in the file, so there is '
+                      'nothing to fit a camera volume to; marker SKIPPED' % name)
+                continue
+            cx = 0.5 * (cam_lo[0] + cam_hi[0])
+            cz = 0.5 * (cam_lo[2] + cam_hi[2])
+            margin = 1.0
+            rx = max(cx - walk_lo[0], walk_hi[0] - cx, 4.0) + margin
+            rz = max(cz - walk_lo[2], walk_hi[2] - cz, 4.0) + margin
+            y0 = walk_lo[1] - 2.0                       # below the walk surface
+            y1 = max(walk_hi[1], cam_hi[1]) + 1.0       # up to the camera marker's own height
+            vol_lo = [cx - rx, y0, cz - rz]
+            vol_hi = [cx + rx, y1, cz + rz]
+            elo, ehi = _engine_aabb(vol_lo, vol_hi, deg_pos)
+            camera_markers.append({
+                'unit': CAMERA_MARKER_UNIT,
+                't': elo,
+                'q': [0.0, 0.0, 0.0, 1.0],
+                's': [ehi[k] - elo[k] for k in range(3)],
+                'node': name,
+                'camera_id': name,
+                'camera_marker': True,
+                'engine_frame': True,
+            })
+            print('  camera : %s anchors the camera at x %.2f, up %.2f, north %.2f (file frame)'
+                  % (name, cx, 0.5 * (cam_lo[1] + cam_hi[1]), cz))
+            print('           volume x %.2f..%.2f  north %.2f..%.2f  up %.2f..%.2f  '
+                  '(centred on the anchor, fitted to the walkable planes)'
+                  % (vol_lo[0], vol_hi[0], vol_lo[2], vol_hi[2], vol_lo[1], vol_hi[1]))
 
     # NAV COLLISION PROXIES (9H.123): native invisible level-editor units, generated from
     # NAV_ meshes by blender_nav_map.py.  They are not visual placements and have their own
@@ -2301,7 +2540,7 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
                              spawn_at=spawn_at, unit_offsets=unit_offsets,
                              collision_scales=collision_scales,
                              default_material=default_material, unit_materials=unit_materials,
-                             proxy_map=proxy_map)
+                             proxy_map=proxy_map, camera_markers=camera_markers)
 
     data = decode_level((body or donor).read_bytes())
     before = data['entity_count']
@@ -2844,6 +3083,14 @@ def main() -> int:
                     help='JSON map of native collision-only placements generated from NAV_ proxy '
                          'meshes (blender_nav_map.py).  NAV_ GLB nodes are never placed as visual '
                          'units; the map supplies native invisible_walkable/unwalkable placements.')
+    ap.add_argument('--camera-map', type=Path, default=None, metavar='FILE',
+                    help='JSON from blender_camera_map.py: the NAV_camera_* anchors and the quilt '
+                         'walkable AABB in the GLB (Y-up) frame.  A camera node is an ENGINE '
+                         'CAMERA VOLUME, not a point: level_from_glb writes a native '
+                         'gameobjects/room_marker/room_marker with camera_marker=true, centred '
+                         'on the anchor and fitted to the walkable footprint (FINDINGS 9H.143). '
+                         'Useful because the .blend can be newer than the GLB without '
+                         're-exporting the whole scene (which renumbers instance nodes).')
     ap.add_argument('--proxy-map', type=Path, default=None, metavar='FILE',
                     help='JSON map of oriented marker-collider placements generated by '
                          'build_collision_map.py --proxy-map-out.  PRE-grid: each entry is one '
@@ -2976,7 +3223,7 @@ def main() -> int:
                  quilt_origin=quilt_origin, default_material=a.default_material,
                  quilt_keep_outside=a.quilt_keep,
                  unit_materials=unit_materials, nav_map=a.nav_map,
-                 proxy_map=a.proxy_map)
+                 camera_map=a.camera_map, proxy_map=a.proxy_map)
 
 
 if __name__ == '__main__':

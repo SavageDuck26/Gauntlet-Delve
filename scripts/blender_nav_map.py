@@ -143,6 +143,11 @@ items = []
 for obj in sorted(bpy.data.objects, key=lambda o: o.name):
     if obj.type != 'MESH' or not obj.name.startswith('NAV_'):
         continue
+    if 'camera' in obj.name.lower():
+        # NAV_camera_node is a CAMERA-VOLUME marker, not a collision proxy: level_from_glb turns
+        # it into a native gameobjects/room_marker/room_marker with camera_marker=true.  Treating
+        # it as a blocker here would put an invisible wall in the middle of the quilt.
+        continue
     if obj.hide_viewport or obj.hide_render:
         continue
     eo = obj.evaluated_get(dg)

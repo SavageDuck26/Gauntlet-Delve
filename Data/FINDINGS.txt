@@ -18311,3 +18311,67 @@ REBUILD: 467 level records (415 custom + 52 native), 36 walkable + 6 blockers, b
 8,085,262 B, md5 57efd75ee1a09251195d79e9f25d0b14, `check_deployed_bundle.py` OK.
 
 
+9H.143 CAMERA NODES: THE ROOM_MARKER'S camera_marker FLAG, AND THE PER-QUILT VOLUME (2026-11-04)
+
+A camera node is NOT a camera unit.  It is the game's own
+`gameobjects/room_marker/room_marker` unit carrying per-instance UNIT DATA
+`camera_marker = true`.
+
+  * the marker's mesh is a corner-anchored 0..1 cube, so a placement's SCALE is the camera
+    VOLUME and its position is that volume's min corner;
+  * `DungeonManager:check_for_room_markers(level)` turns every truthy `camera_marker` into a
+    `camera_marker` node.  For a QUILT BLOCK the result is ignored and the block's own node is
+    still created (`dungeon_manager.lua:252`); only a ROOM level suppresses its room node
+    (`:223`).  That is why a camera marker is safe in a quilt piece and not in a room level;
+  * `CameraManager:get_camera_node_at` selects a camera marker by `DungeonNode.distance_to`,
+    which INCLUDES Z: the marker must contain the party, or it is never chosen.
+
+THE UNIT-DATA SECTION.  It starts 24 bytes past the 72-byte unit table: n × u32 ABSOLUTE file
+offsets (0 = no data), then the variable-length property lists, then the metadata section
+(u32[14]).  A list is `u32 property_count`, then per property `u32 array_count, u32 key,
+u32 type` (1 = uint/bool, 2 = float, 3 = string: u32 length INCLUDING the null, padded to 4),
+then the values.  Keys are the HIGH 32 BITS of MurmurHash64A(name): `camera_marker`
+0xe6980d80, `encounter_marker` 0xe53ff03f, `id` 0xb0d09cc7, `camera_distance_override` (float).
+Verified by parsing `room_caves_floor_adventure_3.level`: 96 data records over 417 entries, the
+first record at 30176 + 4×417 = 31844.  Across 671 shipped levels there are 1,487 `room_marker`
+units but ZERO `camera_marker = true`; the path is live but unused by shipped data.
+
+THE BUILD.  `write_scratch_level` used to emit the per-unit pointer table as all zeros.  It now
+emits the table with the camera's data pointer, followed by the property lists; the header
+offsets (h[4], h[5], h[8], h[10], h[12..14], h[16..28]) shift past the data.  `snap_level_to_grid`'s
+old "the pointer table must be zero" guard is replaced by a validator: every nonzero entry must
+point between the table and the metadata (h[14]) and its property list must parse inside that
+area; the grid's visual-bounds report skips data-carrying units, because the marker is logic,
+not visible content (its volume deliberately reaches a margin past the walkable).
+
+THE AUTHOR'S NAV_camera_node.  In `quilt_test.blend` it is a 0.83 × 0.87 × 0.87 m cube at
+(28.16, 8.23, 12.81) Blender - about 7.3 m above the walkable floor.  As a VOLUME it can never
+contain the party, so registering it verbatim would be inert.  The author chose the ACTIVE
+per-quilt camera, so `blender_camera_map.py` reads only two things from the .blend:
+
+  * the camera anchor's world AABB (its x/z centre and its height);
+  * the union AABB of every `*_walkable*` mesh in the scene (56.02 × 5.35 at up 2.03..5.51).
+
+`level_from_glb --camera-map` then writes a native room_marker with position = volume min,
+scale = volume size, rotation = identity, material = 0, and unit data `camera_marker = 1`,
+`id = "NAV_camera_node"`.  The volume is CENTRED on the anchor in x/z, fitted to the walkable
+footprint + 1 unit, and spans up from 2 below the walk surface to 1 above the camera node's top:
+file frame x -0.69..57.02, north -13.23..-3.23, up 0.03..14.24; after the quilt snap
+x -0.79..65.16, north 3.23..13.23, up -2.00..12.21.  The vertical range contains the walk
+surface (0..3.48 after the snap), so the marker is selected while the party is on the piece.
+
+WHY A PROBE, NOT A RE-EXPORT.  The .blend is newer than the working GLB, but a full
+`blender_export_glb.py` run measured 362 shared nodes with changed translation/mesh (the
+realized-instance numbering shifts), which would rebuild the level on different unit keys.
+`blender_camera_map.py` reads only the camera anchor + walkable AABB, so the visual level is
+built from the exact GLB the working build used.  `build.camera` runs the probe and passes
+`--camera-map`; `build_level_mod.py --glb <copy>` makes the stale-GLB guard explicit instead of
+being bypassed silently (the camera map covers the only blend change).
+
+REBUILD: 468 records (466 placements + 2 of ours), 1 unit-data pointer, level 39,996 B
+(md5 8f0c5b376b1c897d39c3d4746952f8ad), bundle 8,085,356 B
+(md5 4be34c806c0e2c32a4c9bab773455c87), 65 resources, `check_deployed_bundle.py` OK.  The visual
+content is 64.00 × 16.00 × 15.36 = 1.00 × 4.00 cells (unchanged); the marker volume reaches 1
+unit past the cell, which the grid report now ignores because the unit carries data.
+
+
