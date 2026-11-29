@@ -205,8 +205,12 @@ def axis_aligned(q: Quat) -> bool:
 
 
 def strip_walkable(name: str) -> str:
-    """`LIB_Road_walkable` -> `LIB_Road`: the marker is a flag, not an identity."""
-    return re.sub(r'(?i)_walkable(?=_|$)', '', name or '')
+    """`LIB_Road_walkable` -> `LIB_Road`: the marker is a flag, not an identity.
+
+    The marker may be followed by Blender's numeric duplicate suffix, the exporter's `#NNN`
+    or a `_mirror` convention (`NAV_Planks_walkable.001`); see has_marker().
+    """
+    return re.sub(r'(?i)_walkable(?=_|$|\.|#)', '', name or '')
 
 
 def node_family(name: str) -> str:
@@ -225,7 +229,12 @@ def node_family(name: str) -> str:
 
 
 def has_marker(name: str, marker: str) -> bool:
-    return bool(re.search(r'(?i)%s(?=_|$)' % re.escape(marker), name or ''))
+    # A MARKER IS A FLAG, NOT A SUFFIX: Blender's duplicate naming appends `.001` AFTER it
+    # (`NAV_Planks_walkable.001`), and the exporter's own `#319` / mirror suffixes do the same.
+    # Requiring the marker to sit at the very end silently dropped two of the author's three
+    # walkable planes on quilt_test_encounter (measured: 1 of 3 emitted).  The `_cbb` path
+    # survived because node_family() strips the numeric suffix BEFORE comparing families.
+    return bool(re.search(r'(?i)%s(?=_|$|\.|#)' % re.escape(marker), name or ''))
 
 
 

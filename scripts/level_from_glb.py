@@ -503,14 +503,19 @@ def dev_kind_map(js) -> dict:
 
     A node the export tagged carries its master's unit key (dev_unit_tags); every OTHER mesh node is its
     own unit, keyed by its node index, so a dev build still covers everything.  Nodes the author marked
-    as not part of the build (9H.37) are absent, and so are orphaned `LIB_` masters, which are reported
-    instead of built.
+    as not part of the build (9H.37) are absent.
+
+    AN ORPHANED `LIB_` MASTER IS STILL AN UNIT (2026-11-05).  The palette rule used to DROP a master
+    that nothing else instances, which is right while the palette is a shelf beside the piece - but
+    `LIB_ground_ornament_03.001` is parked at (24, 24), i.e. INSIDE the room, where the author placed
+    it as content.  Dropping it made "some stuff" silently missing in game.  It stays in the map (and
+    is [WARN]ed, so the palette copy is still visible as such); whether it becomes a PLACEMENT is
+    decided by the piece's cell box, exactly like everything else.
     """
     tags = dev_unit_tags(js)
-    orphans = {i for i, _n, _k in dev_orphan_masters(js)}
     out = {}
     for i, n in enumerate(js.get('nodes', [])):
-        if ('mesh' not in n or ignored_node(n.get('name', '')) or i in orphans
+        if ('mesh' not in n or ignored_node(n.get('name', ''))
                 or str(n.get('name', '')).startswith('NAV_')):
             continue
         # NOTE: a geometry-nodes HOST still defines the UNIT its instances share, so it stays in the
@@ -1311,7 +1316,8 @@ def write_scratch(placed, out: Path, skeleton: Path, shading: Optional[str] = No
                   default_material: Optional[str] = None,
                   unit_materials: Optional[Dict[str, str]] = None,
                   proxy_map: Optional[Path] = None,
-                  camera_markers: Optional[List[dict]] = None) -> int:
+                  camera_markers: Optional[List[dict]] = None,
+                  floor_at: Optional[float] = None) -> int:
     """Build a level that is ONLY our content, and say what went into it."""
     if proxy_map:
         placed = append_proxy_placements(placed, proxy_map)
@@ -1347,6 +1353,34 @@ def write_scratch(placed, out: Path, skeleton: Path, shading: Optional[str] = No
     records: List[dict] = []
     unknown: Dict[str, int] = {}
     floors = [p['t'] for p in placed if is_floor_unit(p['unit'])]
+    # THE FLOOR ANCHOR (2026-11-05).  A quilt piece is placed at a CELL CORNER, so the surface
+    # the party walks in on has to sit at the level origin's height.  The reference is the
+    # HIGHEST floor level: that is the floor the doors open onto, and everything BELOW it is
+    # the piece's own depth (a pit, a lower arena) - "the stuff under it is for the level".
+    # quilt_test_encounter: platform at +2.031 across both doorways, pit at -4.637; taking the
+    # most common height anchored the PIT instead and left the doorway floor 6.67 above the
+    # neighbouring cells (measured in game 2026-11-05).
+    floor_z: Optional[float] = None
+    if floors:
+        from collections import Counter as _Counter
+        _tally = _Counter(round(t[2], 2) for t in floors)
+        floor_z = max(_tally)                       # the topmost floor level
+        print('  floor  : entry floor z %+.3f (%d of %d floor tile(s)); heights: %s'
+              % (floor_z, _tally[floor_z], len(floors),
+                 ', '.join('%+.2f x%d' % kv for kv in sorted(_tally.items(), key=lambda kv: -kv[0]))))
+    if floor_at is not None:
+        if floor_z is None:
+            print('  floor  : *** --floor-at given but no floor unit is placed - not shifting')
+        else:
+            dz_floor = float(floor_at) - floor_z
+            for p in placed:
+                p['t'][2] += dz_floor
+            # `floors` holds those SAME lists (`p['t']`), so they move with the loop above -
+            # shifting them again here moved every floor tile by 2 x dz (measured: the floor
+            # landed at +4.64 instead of 0.00).
+            floor_z += dz_floor
+            print('  floor  : anchored on LEVEL_ROOT: every placement moved %+.3f so the main '
+                  'floor sits at %+.3f' % (dz_floor, floor_z))
     # The MEDIAN tile, per axis: with an odd count that is a tile CENTRE, and with our own
     # 8-unit tiles the median z is the tiles' own surface height, so the marker lands ON the
     # floor rather than 0.18 above it (which is where the first own-unit build put it, at the
@@ -1354,7 +1388,17 @@ def write_scratch(placed, out: Path, skeleton: Path, shading: Optional[str] = No
     centre = [sorted(t[k] for t in floors)[len(floors) // 2] for k in range(3)] if floors \
         else [0.0, 0.0, 0.0]
     if spawn_at is not None:
-        centre = [float(v) for v in spawn_at]
+        # `X,Y,floor` (see --spawn-at): the z is the MAIN FLOOR, resolved here because only
+        # this stage knows which placements are floors - and after the anchor, so it follows
+        # the room if the floor moves.  A numeric z is taken as an engine position, as before.
+        sx, sy, sz = (list(spawn_at) + [None])[:3] if len(spawn_at) < 3 else list(spawn_at)
+        if sz is None:
+            if floor_z is None:
+                raise SystemExit('--spawn-at: z is `floor` but no floor unit is placed')
+            sz = floor_z
+            print('  spawn  : z token `floor` -> %.3f (the main floor)' % sz)
+        spawn_at = (float(sx), float(sy), float(sz))   # resolved once, used below
+        centre = list(spawn_at)
 
     # THE RECORD AUDIT.  Every placement's rotation is checked HERE, not in game: the record
     # holds xyz of the branch the engine rebuilds w=-|w| from, and that branch has to be the
@@ -1950,6 +1994,7 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
           placements_frame: str = 'auto',
           spawn_at_node: Optional[str] = None,
           quilt_cull: Optional[Tuple[float, float, float]] = None,
+          quilt_cull_bounds: str = 'symmetric',
           quilt_origin: Optional[Tuple[float, float]] = None,
           quilt_keep_outside: Optional[List[str]] = None,
           default_material: Optional[str] = None,
@@ -1957,7 +2002,8 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
           nav_map: Optional[Path] = None,
           camera_map: Optional[Path] = None,
           native_mirror_fix: Optional[Dict[str, str]] = None,
-          proxy_map: Optional[Path] = None) -> int:
+          proxy_map: Optional[Path] = None,
+          floor_at: Optional[float] = None) -> int:
     js = read_glb(glb)
     by_base = load_names()
     # DEV UNIT KEYS (FINDINGS 9H.52): only LIB_ kinds instance; every other mesh node is its own
@@ -2423,8 +2469,8 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
     if dev_units:
         masters = sorted(lib_master_bases(js))
         for _i, nm, key in dev_orphan_masters(js):
-            print('  [WARN] orphaned LIB_ master %-30s (unit %-24s) - nothing instances it, NOT built'
-                  % (nm, key))
+            print('  [WARN] LIB_ master %-33s (unit %-24s) - nothing instances it; kept as a unit '
+                  'and placed only if it sits inside the piece box' % (nm, key))
         counts: Dict[str, int] = {}
         for k in dev_keys.values():
             counts[k] = counts.get(k, 0) + 1
@@ -2538,10 +2584,17 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
             keep_outside = set(quilt_keep_outside or ())
             inside, outside = [], {}
             kept_outside = 0
+            # THE BOX'S Y ORIGIN.  A piece authored from the cell corner occupies x 0..lim and
+            # y 0..lim, and its prop palette is parked at NEGATIVE y beside it - which the
+            # symmetric -lim..+lim box (the default, for pieces authored about y 0) lets in.
+            # `quilt.cull_bounds: "positive"` says the piece is the positive quadrant, so the
+            # palette beside it is dropped while a native master the author PLACED inside the
+            # footprint (LIB_ground_ornament_03.001 at 24,24) is still a placement.
+            y_lo = oy if quilt_cull_bounds == 'positive' else (oy - lim_y)
             for p_ in placed:
                 px, py = p_['t'][0], p_['t'][1]
                 if (ox - 1e-3) <= px <= (ox + lim_x + 1e-3) and \
-                        (oy - lim_y - 1e-3) <= py <= (oy + lim_y + 1e-3):
+                        (y_lo - 1e-3) <= py <= (oy + lim_y + 1e-3):
                     inside.append(p_)
                     continue
                 # A KEPT OUTSIDE KIND (2026-11-03): a native wall row can sit a little past the
@@ -2577,7 +2630,8 @@ def build(glb: Path, donor: Path, out: Path, max_entities: Optional[int],
                              spawn_at=spawn_at, unit_offsets=unit_offsets,
                              collision_scales=collision_scales,
                              default_material=default_material, unit_materials=unit_materials,
-                             proxy_map=proxy_map, camera_markers=camera_markers)
+                             proxy_map=proxy_map, camera_markers=camera_markers,
+                             floor_at=floor_at)
 
     data = decode_level((body or donor).read_bytes())
     before = data['entity_count']
@@ -3091,6 +3145,11 @@ def main() -> int:
                          '"WxL,cell" (e.g. 1x6,16 = one cell north-south by six east-west, 16 units '
                          'a cell).  Anything outside - a prop palette parked beside the hall, a '
                          'reference rig - is dropped and counted, instead of being squashed in.')
+    ap.add_argument('--quilt-cull-bounds', choices=('symmetric', 'positive'), default='symmetric',
+                    help='which half of the north-south axis the piece box covers: `symmetric` '
+                         '(default) keeps y -lim..+lim, for a piece authored about y 0; '
+                         '`positive` keeps y 0..lim, for a piece authored from the cell corner '
+                         'whose prop palette is parked at negative y beside it.')
     ap.add_argument('--quilt-keep', action='append', default=[], metavar='BASE',
                     help='with --quilt-cull, keep placements of this unit/base even when they sit '
                          'outside the box (e.g. a native wall row 1.371 past the cell edge).  A '
@@ -3106,10 +3165,16 @@ def main() -> int:
                          'to be trustworthy (one floor tile voting -Y rotates the whole layout the '
                          'wrong way), and it must agree with --mesh-frame or the orientation check '
                          'skips itself as a mixed export.')
+    ap.add_argument('--floor-at', type=float, default=None, metavar='Z',
+                    help='with --scratch: shift every placement in Z so the piece\'s MAIN floor '
+                         '(the height most floor tiles sit at) lands on this height - normally '
+                         'LEVEL_ROOT\'s z, so the room meets the neighbouring quilt cells '
+                         'instead of floating or sinking by its authored floor offset.')
     ap.add_argument('--spawn-at', default=None, metavar='X,Y,Z',
                     help='with --scratch: put the player_spawn_marker exactly at these engine '
                          'coordinates instead of at the centre of the median floor tile.  '
-                         'Coordinates are the ones the tool reports and the decoder dumps.')
+                         'Coordinates are the ones the tool reports and the decoder dumps.  '
+                         'Use `X,Y,floor` for the z to mean the piece\'s main floor.')
     ap.add_argument('--spawn-at-node', default=None, metavar='NODE',
                     help='with --scratch: the same thing, read off a GLB node - the scene\'s own '
                          'spawn marker object.  Its engine position is (x, -z, y) of the glTF '
@@ -3166,9 +3231,14 @@ def main() -> int:
             raise SystemExit('--offset wants DX,DY,DZ')
     spawn_at = None
     if a.spawn_at:
-        spawn_at = tuple(float(v) for v in a.spawn_at.replace(' ', '').split(','))
-        if len(spawn_at) != 3:
-            raise SystemExit('--spawn-at wants X,Y,Z')
+        parts = [p.strip() for p in a.spawn_at.replace(' ', '').split(',')]
+        if len(parts) != 3:
+            raise SystemExit('--spawn-at wants X,Y,Z (or X,Y,floor)')
+        # `floor` as the z: the piece's MAIN FLOOR, resolved inside write_scratch (only that
+        # stage knows which units are floors) and AFTER the floor anchor, so the spawn follows
+        # the room.  None is the sentinel.
+        spawn_at = tuple((None if (i == 2 and p.lower() == 'floor') else float(p))
+                         for i, p in enumerate(parts))
     for spec in (a.ignore or []):
         if spec.strip() and spec.strip().lower() not in [s.lower() for s in IGNORE_NAME_SUBSTRINGS]:
             IGNORE_NAME_SUBSTRINGS.append(spec.strip())
@@ -3274,12 +3344,12 @@ def main() -> int:
                  a.mesh_frame, spawn_at, unit_offsets, collision_scales, rotation_fix,
                  a.dev_units, a.own_only, a.placements_frame,
                  spawn_at_node=a.spawn_at_node,
-                 quilt_cull=quilt_cull,
+                 quilt_cull=quilt_cull, quilt_cull_bounds=a.quilt_cull_bounds,
                  quilt_origin=quilt_origin, default_material=a.default_material,
                  quilt_keep_outside=a.quilt_keep,
                  unit_materials=unit_materials, nav_map=a.nav_map,
                  camera_map=a.camera_map, native_mirror_fix=native_mirror_fix,
-                 proxy_map=a.proxy_map)
+                 proxy_map=a.proxy_map, floor_at=a.floor_at)
 
 
 if __name__ == '__main__':

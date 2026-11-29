@@ -80,12 +80,26 @@ def build(template: Path, material: str, lo, hi, out: Path) -> Path:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument('--out', type=Path, default=DEFAULT_OUT)
+    # THE RESOURCE PATHS OF THE TWO UNITS.  The file name is derived from the path exactly as
+    # mod_bundle_builder's `source` convention does (`units/<path with / -> _>.unit`), so a
+    # level that needs its own proxy paths (and its own dev unit folder) can have them.
+    ap.add_argument('--walkable-unit', default='units/custom/duckomp_room/collision_walkable_proxy',
+                    help='resource path of the walkable proxy unit')
+    ap.add_argument('--blocker-unit', default='units/custom/duckomp_room/collision_blocker_proxy',
+                    help='resource path of the blocker proxy unit')
     args = ap.parse_args()
+
+    def source_for(path: str) -> Path:
+        # The file lives in the `units/` output dir and is named for the resource path with
+        # its separators flattened - `units/custom/x/thing` -> `units_custom_x_thing.unit`.
+        # That is exactly the `source` mod_bundle_builder derives for the same path.
+        return args.out / (path.replace('/', '_') + '.unit')
+
     print('collision proxy units (zero-area line bodies, native fitted trailers)')
     build(FLOOR_TEMPLATE, FLOOR_MATERIAL, (0.0, 0.0, 0.0), (8.0, 8.0, 0.0),
-          args.out / 'units_custom_duckomp_room_collision_walkable_proxy.unit')
+          source_for(args.walkable_unit))
     build(WALL_TEMPLATE, WALL_MATERIAL, (0.0, -0.16, 0.0), (4.003, 1.0, 6.0),
-          args.out / 'units_custom_duckomp_room_collision_blocker_proxy.unit')
+          source_for(args.blocker_unit))
     return 0
 
 

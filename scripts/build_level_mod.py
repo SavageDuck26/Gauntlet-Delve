@@ -57,6 +57,7 @@ ROOT = HERE.parent
 DEFAULT_GAME = Path.home() / '.local/share/Steam/steamapps/common/Gauntlet'
 
 sys.path.insert(0, str(HERE))
+import level_from_glb                                              # noqa: E402
 from level_from_glb import (base_name, dev_key_base, dev_kind_map,   # noqa: E402
                             dev_name_overlaps, dev_unit_tags, dev_unit_slug,
                             lib_master_bases, read_glb, to_engine_position)
@@ -105,7 +106,8 @@ def level_origin(glb, origin_node, deg_pos):
     return None
 
 
-def snap_level_to_grid(level_path, quilt, origin=None, grid_out=None):
+def snap_level_to_grid(level_path, quilt, origin=None, grid_out=None, z_shift=True,
+                       logic_units=()):
     """Fit a level's placements to the CELLS its name declares, and put it on the grid (FINDINGS 9H.59).
 
     Two steps, both on the DEPLOYED level bytes:
@@ -142,6 +144,13 @@ def snap_level_to_grid(level_path, quilt, origin=None, grid_out=None):
     # records are excluded from the scale bounds and the content report, but are still scaled and
     # placed with the level (the wall keeps its position relative to the floor).
     ignore_hashes = {murmur_hash64(str(n), 0) for n in (quilt.get('scale_ignore') or [])}
+    # LOGIC RECORDS ARE NOT CONTENT (2026-11-05).  The collision proxies and the spawn/skydome
+    # markers are LEVEL RECORDS like any placement, and this extent used to include them: a
+    # walkable proxy sitting 2.67 west / 4.35 south of the piece (the plank ramp's NAV plane)
+    # made the "content" 50.67 x 52.35, and `fill` then squashed the whole room by
+    # x 0.9473 / y 0.5098 (measured in game as "smushed north-south").  A proxy or a marker
+    # must never decide the piece's size - it follows the geometry, not the other way round.
+    ignore_hashes |= {murmur_hash64(str(n), 0) for n in logic_units if n}
 
     def scale_slot(i):
         """Where unit i's three scale floats live.
@@ -172,7 +181,10 @@ def snap_level_to_grid(level_path, quilt, origin=None, grid_out=None):
     # origin - usually none at all.  Only a scene with no marker falls back to its own bounding box.
     if origin is not None:
         dx, dy = -origin[0], -origin[1]
-        dz = -origin[2]
+        # THE FLOOR ANCHOR OWNS Z.  When quilt.floor_at is set, level_from_glb has already
+        # shifted every placement so the piece's MAIN floor sits on LEVEL_ROOT's height; adding
+        # -origin.z here as well would move the room off the floor it was just anchored to.
+        dz = -origin[2] if z_shift else 0.0
     else:
         dx, dy = -lo[0], -lo[1]
         dz = 0.0
@@ -180,10 +192,13 @@ def snap_level_to_grid(level_path, quilt, origin=None, grid_out=None):
         base = 128 + i * 72 + 0x30
         px, py, pz = struct.unpack_from('<fff', blob, base)
         struct.pack_into('<fff', blob, base, px + dx, py + dy, pz + dz)
-    if origin is not None:
+    if origin is not None and z_shift:
         print('grid    : anchored on the scene\'s own level origin (marker root) - content shifted '
               'by (%+.2f, %+.2f, %+.2f) so the marker sits at the record origin, height included'
               % (dx, dy, dz))
+    elif origin is not None:
+        print('grid    : anchored on the scene\'s own level origin in x/y (%+.2f, %+.2f); z is '
+              'set by the FLOOR anchor, not by LEVEL_ROOT\'s own height' % (dx, dy))
     elif dx or dy:
         print('grid    : snapped by (%+.2f, %+.2f) so the content starts on the piece origin' % (dx, dy))
     lo = [lo[0] + dx, lo[1] + dy, lo[2]]
@@ -395,8 +410,16 @@ def build_collision_proxies(glb: Path, level_path: str, mod_dir: Path, build: di
     if missing:
         print('collision: mode proxy needs build.collision.proxy.%s' % ', '.join(missing))
         return False, None
+    # THE UNITS' RESOURCE PATHS DECIDE THEIR FILE NAMES.  The builder used to hard-code
+    # `units_custom_duckomp_room_collision_*`, so a second level that wanted its own proxy
+    # paths (and therefore its own DEV UNIT DIRECTORY - the first unit resource's folder
+    # decides where every generated unit goes) could not have them: both bundles would ship
+    # `units/custom/duckomp_room/...` and a resource lookup could land in the other package.
+    # The paths here are the ones the proxy map and the resources list below already use.
     if not run([sys.executable, HERE / 'build_collision_proxy_units.py',
-                '--out', unit_dir], 'collision proxy units'):
+                '--out', unit_dir,
+                '--walkable-unit', str(pcfg['walkable_unit']),
+                '--blocker-unit', str(pcfg['blocker_unit'])], 'collision proxy units'):
         return False, None
     map_out = resolve(mod_dir, str(pcfg.get('map_out') or 'build/proxy_placements.json'))
     json_out = resolve(mod_dir, str(cfg.get('json_out') or 'build/collision.json'))
@@ -755,6 +778,16 @@ def main() -> int:
     # its resources are written to build/dev_run_mod.json, which the bundle step then uses.
     # ----------------------------------------------------------------------------------------
     dev = args.dev_units or bool(build.get('dev_units'))
+    # THE SAME NAME FILTER IN BOTH STAGES.  `--ignore SUBSTR` is passed to level_from_glb below, but
+    # the DEV EXPANSION above it runs dev_kind_map in THIS process, against level_from_glb's default
+    # list.  A config that excludes author-only nodes (build.ignore_nodes) therefore had those nodes
+    # left out of the level and still built as units - 4 spare door blocks shipped at 33 KB each.
+    # Adding the substrings to the shared list makes both stages agree.
+    for ignore in (build.get('ignore_nodes') or []):
+        spec_ig = str(ignore).strip()
+        if spec_ig and spec_ig.lower() not in [s.lower() for s in
+                                               level_from_glb.IGNORE_NAME_SUBSTRINGS]:
+            level_from_glb.IGNORE_NAME_SUBSTRINGS.append(spec_ig)
     bundle_json = args.mod_json
     if dev:
         if not glb.exists():
@@ -970,6 +1003,9 @@ def main() -> int:
                '%s=%s' % (u['base'], u['unit']), '--out', unit_dir,
                '--mesh-frame=%s' % frame, '--offsets=%s' % offsets_file,
                '--collision-scales-out=%s' % collision_scales_file]
+        # NOTE: build_own_units.py has no --ignore flag (its argv is a list of BASE=PATH specs).
+        # A node filtered out of the LEVEL is still a LIB_ kind here, but the config maps those
+        # kinds to NATIVE units, so no geometry is built for them and the bundle is unaffected.
         # NORMALIZED UNIT ORIGINS (2026-11-03): the level is a direct map of the GLB instances
         # relative to LEVEL_ROOT.  Do NOT move each unit's mesh onto its template's collider box;
         # that shift is what forced the level to subtract a rotated/scaled offset and split the
@@ -1196,10 +1232,25 @@ def main() -> int:
     cmd = [sys.executable, HERE / 'level_from_glb.py', glb, skeleton, level_out, '--scratch']
     if dev:
         cmd.append('--dev-units')
+    # AUTHOR-ONLY NODES (build.ignore_nodes).  A Blender collection that is excluded from the
+    # view layer is still written to the GLB by the exporter, so a palette of spare props parked
+    # at the scene origin lands INSIDE a quilt piece's cell box and is placed as real content.
+    # `--ignore SUBSTR` is level_from_glb's own filter (the author's `throwaway` marker uses the
+    # same list); the config names the substrings instead of renaming the author's objects.
+    for ignore in (build.get('ignore_nodes') or []):
+        if str(ignore).strip():
+            cmd += ['--ignore', str(ignore).strip()]
     if dev and args.filter:
         cmd.append('--own-only')
     if args.offset:
         cmd += ['--offset', args.offset]   # a partial build places only what it ships
+    # FLOOR ANCHOR (quilt.floor_at).  A quilt piece is placed at a cell corner, so the surface
+    # the party enters on has to be at the level origin's height.  `"root"` means "LEVEL_ROOT's
+    # own height" (0 when LEVEL_ROOT is not exported / sits at the origin); a number is used
+    # verbatim.  level_from_glb resolves the piece's MAIN floor (most floor tiles) and shifts
+    # everything - placements, proxies and the spawn - so that floor lands on this height.
+    # (The origin is read further down, next to the cull box that also uses it.)
+    floor_target = None
     for u in own:
         cmd += ['--own-unit', '%s=%s' % (u['base'], u['unit'])]
         # NATIVELY-REFERENCED KINDS (FINDINGS 9H.51).  An own_unit with no template is not built
@@ -1267,6 +1318,17 @@ def main() -> int:
     if origin is not None:
         print('grid    : level origin = %s at engine (%.3f, %.3f, %.3f)'
               % (origin_node, origin[0], origin[1], origin[2]))
+    # FLOOR ANCHOR (quilt.floor_at).  Runs HERE, where `origin` exists: the piece's MAIN floor
+    # is moved onto LEVEL_ROOT's own height, so a room authored with its floor off the root
+    # still meets the neighbouring cells.  `"root"` = LEVEL_ROOT's z; a number is used verbatim.
+    _floor_spec = quilt.get('floor_at')
+    if _floor_spec not in (None, False, '', 0):
+        floor_target = (float(origin[2]) if origin is not None else 0.0) \
+            if str(_floor_spec).strip().lower() == 'root' else float(_floor_spec)
+        cmd += ['--floor-at', '%g' % floor_target]
+        print('floor   : the piece\'s MAIN floor will be placed at z %+.3f (%s)'
+              % (floor_target, 'LEVEL_ROOT' if str(_floor_spec).strip().lower() == 'root'
+                 else 'quilt.floor_at'))
     # ORIENTED COLLISION PROXIES: build the two zero-area units and the PRE-grid placement
     # map before the level is written.  The records go through the same snap as the level,
     # so a yawed rail/stair step gets an exact collider (unlike spawn_box's AABB).
@@ -1285,6 +1347,7 @@ def main() -> int:
         cmd += ['--quilt-cull', '%gx%g,%g' % (float(quilt.get('cells_ns', 1)),
                                               float(quilt.get('cells_ew', 1)),
                                               float(quilt.get('cell_units', 16)))]
+        cmd += ['--quilt-cull-bounds', str(quilt.get('cull_bounds', 'symmetric'))]
         for keep in quilt.get('keep_outside') or []:
             cmd += ['--quilt-keep', str(keep)]
         if origin is not None:
@@ -1310,17 +1373,28 @@ def main() -> int:
         cmd += ['--built-unit', p]
     if build.get('default_material'):
         cmd += ['--default-material', str(build['default_material'])]
-    if args.spawn_at:
-        cmd += ['--spawn-at', args.spawn_at]
-    spawn_node = args.spawn_at_node or build.get('spawn_node')
+    # SPAWN POSITION.  `build.spawn_at` is the config form of --spawn-at ("X,Y,Z" or "X,Y,floor":
+    # the z token `floor` means the piece's MAIN floor, resolved after the floor anchor).  It
+    # wins over a marker node, because `--spawn-at-node` matches by BASE name and a family of
+    # numbered tiles collapses onto the first one - the reason a floor tile could not be named.
+    spawn_at_spec = args.spawn_at or build.get('spawn_at')
+    if spawn_at_spec:
+        cmd += ['--spawn-at', str(spawn_at_spec)]
+    spawn_node = None if spawn_at_spec else (args.spawn_at_node or build.get('spawn_node'))
     if spawn_node:
         cmd += ['--spawn-at-node', spawn_node]
     if not run(cmd, 'level %s' % level_out.name):
         return 1
 
     if build.get('quilt'):
+        _pcfg = (build.get('collision') or {}).get('proxy') or {}
+        _logic_units = [v for v in (_pcfg.get('walkable_unit'), _pcfg.get('blocker_unit')) if v]
+        _logic_units += ['gameobjects/level_editor/player_spawn_marker',
+                         'core/editor_slave/units/skydome/skydome']
         snap_level_to_grid(level_out, build['quilt'], origin,
-                           mod_dir / 'build' / 'grid.json')   # cull happened in level_from_glb
+                           mod_dir / 'build' / 'grid.json',   # cull happened in level_from_glb
+                           z_shift=(floor_target is None),
+                           logic_units=_logic_units)
 
     # RUNTIME COLLISION (the `_walkable` quads / `_cbb` boxes).  It runs HERE, after the grid
     # snap, so the map sees the same snap/scale the level records just received.  The output

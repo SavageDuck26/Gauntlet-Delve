@@ -244,6 +244,19 @@ def main() -> int:
           ' %d source-approx, %d AABB-approx'
           % (stats['walkable'], stats['walkable_nodes'], stats['blocker'],
              stats['blocker_nodes'], stats['approx'], stats['aabb_approx']))
+    # STACKED MARKERS: all of a kind landing on ONE spot means the author's NAV objects lost
+    # their transforms (a scene edit zeroed their Location, so every mesh is at its own local
+    # coordinates near the origin).  Measured on quilt_test_encounter 2026-11-05: 9 blocker
+    # boxes and 3 walkable planes all at ~ (0,0), i.e. one corner of the room, while the ramp
+    # and pit edges they were meant to protect had nothing.  Say so instead of shipping it
+    # silently - it is not this tool's place to invent the missing positions.
+    for kind in ('blocker', 'walkable'):
+        cents = [tuple(round(v, 2) for v in p.center) for p in prims if p.kind == kind]
+        if len(cents) > 1 and len(set(cents)) < len(cents):
+            top = sorted({c: cents.count(c) for c in set(cents)}.items(),
+                         key=lambda kv: -kv[1])[0]
+            print('  *** %d of %d %s marker(s) share ONE placement %s - the NAV objects look '
+                  'like they lost their transforms' % (top[1], len(cents), kind, top[0]))
     if problems:
         print('  PROBLEMS (%d):' % len(problems))
         for p in problems:
