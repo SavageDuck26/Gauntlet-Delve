@@ -1,11 +1,11 @@
 GAUNTLET CATALOGUE SUMMARY
 ====================================================================================================
 Install root : ~/.local/share/Steam/steamapps/common/Gauntlet
-Total files  : 1236
+Total files  : 1033
 Bundle files : 75
 Scan check   : 0 bundle(s) with incomplete header scan
 Resources    : 20000
-Unresolved   : 1976 name hashes (not in hash_database.json)
+Unresolved   : 1914 name hashes (not in hash_database.json)
 
 RESOURCES BY TYPE
 ----------------------------------------------------------------------------------------------------

@@ -3,8 +3,6 @@ Levels:
 2e5799e5242acdee - debug level, flat planes and wagons, light above each. 
 3e4d2e68729bb41c - half crank bridge with crank
 01585bdee840cfb8 - caves hallway, gold on floor (I think pre-slayer)
-08958446a27515bf - crank bridge full (must be lava quilt)
-c5e449bbe8eae132 - lava prefab of some sort (altar?)
 ca90915518001ff7 - caves medium/large encounter, spider den assets
 e1eac81d372142af - extremely long caves hallway, spider assets everywhere (must be pre-slayer or deprecated)
 f6e003b8ed3e7eb7 - likely deprecated crypt colosseum, has spinner traps

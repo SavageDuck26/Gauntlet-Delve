@@ -2820,7 +2820,7 @@ bundle,package_path,index,type,type_hash,name_hash,name,body_size,declared_size,
 0f07a1cb5132485b,modules/d01_lava/resources,11,level,2a690fd348fe9ac5,04b451738d580fbf,modules/d01_lava/quilts/base/lava_quilt_straight__e_x_e_x__02_rocks,8736,8736,0,1
 0f07a1cb5132485b,modules/d01_lava/resources,12,level,2a690fd348fe9ac5,05a7f6a68c9cbde0,modules/d01_lava/quilts/base/lava_quilt_blackbox__x_x_x_x__07_threerocks,1472,1472,0,1
 0f07a1cb5132485b,modules/d01_lava/resources,13,level,2a690fd348fe9ac5,06bdf014600fab18,modules/d01_lava/quilts/base/lava_quilt_turn__x_xe_e_xx__02_temple,15168,15168,0,1
-0f07a1cb5132485b,modules/d01_lava/resources,14,level,2a690fd348fe9ac5,08958446a27515bf,,8352,8352,0,1
+0f07a1cb5132485b,modules/d01_lava/resources,14,level,2a690fd348fe9ac5,08958446a27515bf,modules/d01_lava/quilts/base/lava_quilt_straight__xx_o_xx_i__01_crankbridge,8352,8352,0,1
 0f07a1cb5132485b,modules/d01_lava/resources,15,level,2a690fd348fe9ac5,0960d24e499d0d1f,modules/d01_lava/dungeon_tiles/lavarock_8c_8c_u_g_u_u_01,2496,2496,0,1
 0f07a1cb5132485b,modules/d01_lava/resources,16,level,2a690fd348fe9ac5,09abe73f2f282fcb,modules/d01_lava/quilts/encounters/lava_quilt_mediumroom__xox_ex_xix_ex__03_temple,119008,119008,0,1
 0f07a1cb5132485b,modules/d01_lava/resources,17,level,2a690fd348fe9ac5,0af6e8d5f1e973fb,modules/d01_lava/quilts/base/lava_quilt_blackbox__x_x_x_x__06_skull,1248,1248,0,1
@@ -2991,7 +2991,7 @@ bundle,package_path,index,type,type_hash,name_hash,name,body_size,declared_size,
 0f07a1cb5132485b,modules/d01_lava/resources,182,level,2a690fd348fe9ac5,c43bc07903ac36dc,modules/d01_lava/room_lava_floor_adventure_3,122960,122960,0,1
 0f07a1cb5132485b,modules/d01_lava/resources,183,level,2a690fd348fe9ac5,c4ec400d03f32f3c,modules/d01_lava/dungeon_tiles/lavarock_8c_8c_g_g_g_u_02,2736,2736,0,1
 0f07a1cb5132485b,modules/d01_lava/resources,184,level,2a690fd348fe9ac5,c545b20c4e32bc10,modules/d01_lava/room_lava_floor_adventure_1_template,379408,379408,0,1
-0f07a1cb5132485b,modules/d01_lava/resources,185,level,2a690fd348fe9ac5,c5e449bbe8eae132,,1120,1120,0,1
+0f07a1cb5132485b,modules/d01_lava/resources,185,level,2a690fd348fe9ac5,c5e449bbe8eae132,modules/d01_lava/dungeon_tiles/lavarock_8c_8c_g_g_g_g_04_temple,1120,1120,0,1
 0f07a1cb5132485b,modules/d01_lava/resources,186,level,2a690fd348fe9ac5,c66d841c00d323bb,modules/d01_lava/quilts/base/lava_quilt_straight__e_xx_e_xx__01_floor02,7776,7776,0,1
 0f07a1cb5132485b,modules/d01_lava/resources,187,level,2a690fd348fe9ac5,c9f98c010f0adb10,modules/d01_lava/quilts/base/lava_quilt_turn__e_e_x_x__01_rocks,11040,11040,0,1
 0f07a1cb5132485b,modules/d01_lava/resources,188,level,2a690fd348fe9ac5,cb04c266d904d286,modules/d01_lava/dungeon_tiles/lavarock_8c_8c_g_u_u_u_01,2416,2416,0,1
@@ -6631,7 +6631,7 @@ bundle,package_path,index,type,type_hash,name_hash,name,body_size,declared_size,
 3ee1f740a8e57e21,modules/d01_caves/resources,185,level,2a690fd348fe9ac5,beaf4d9645ec97d5,modules/d01_caves/quilts/encounters/caves_quilt_smallroom__ox_ee_ix_ee__02_civilization,60656,60656,0,1
 3ee1f740a8e57e21,modules/d01_caves/resources,186,level,2a690fd348fe9ac5,c240cb582909a9fa,modules/d01_caves/room_caves_floor_adventure_1_template,683824,683824,0,1
 3ee1f740a8e57e21,modules/d01_caves/resources,187,level,2a690fd348fe9ac5,c4ec400d03f32f3c,modules/d01_lava/dungeon_tiles/lavarock_8c_8c_g_g_g_u_02,2736,2736,0,1
-3ee1f740a8e57e21,modules/d01_caves/resources,188,level,2a690fd348fe9ac5,c5e449bbe8eae132,,1120,1120,0,1
+3ee1f740a8e57e21,modules/d01_caves/resources,188,level,2a690fd348fe9ac5,c5e449bbe8eae132,modules/d01_lava/dungeon_tiles/lavarock_8c_8c_g_g_g_g_04_temple,1120,1120,0,1
 3ee1f740a8e57e21,modules/d01_caves/resources,189,level,2a690fd348fe9ac5,c8eb853fb71b7a43,modules/d01_caves/quilts/encounters/caves_quilt_largeroom__oox_xex_iii_xex__03_civilization,77072,77072,0,1
 3ee1f740a8e57e21,modules/d01_caves/resources,190,level,2a690fd348fe9ac5,ca90915518001ff7,,55424,55424,0,1
 3ee1f740a8e57e21,modules/d01_caves/resources,191,level,2a690fd348fe9ac5,cab617343aa365bf,modules/d01_caves/quilts/base/caves_quilt_turn__e_e_x_x__02,3072,3072,0,1

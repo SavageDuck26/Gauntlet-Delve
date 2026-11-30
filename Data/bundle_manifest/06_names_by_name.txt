@@ -302,24 +302,37 @@ base:diffuse_map:silhouette:silhouette_decals_group_level:static_lighting  53caf
 base:diffuse_map:skinned_3weights                                    91fc12e7ff45919c  shader_library
 base:diffuse_map:skinned_3weights:static_lighting                    5c9fba73b69688a1  shader_library
 base:diffuse_map:static_lighting                                     6f56e8809ea4d0e2  shader_library
+base:diffuse_map:static_lighting:instanced                           77899b4e9aa2e014  shader_library
 base:double_sided                                                    d0036635993570cb  shader_library
 base:instanced                                                       47e318587146fb0d  shader_library
+base:instanced:colored_specular:diffuse_map                          b014597629df4899  shader_library
+base:instanced:colored_specular:diffuse_map:material_tint_rgb:static_lighting  42f82e1cc8e8edcf  shader_library
+base:instanced:colored_specular:diffuse_map:normal_map               36d71f0a0a7cdd5a  shader_library
+base:instanced:colored_specular:diffuse_map:self_illumination_map    b14b62c0f838a27b  shader_library
+base:instanced:deferred_decals_group_floor:diffuse_map:material_map  e21e6d4c0560b33c  shader_library
 base:instanced:deferred_decals_group_floor:diffuse_map:normal_map    8bfbe6c5382be03a  shader_library
 base:instanced:deferred_decals_group_level                           11bf0dbf40951969  shader_library
 base:instanced:deferred_decals_group_level:diffuse_map               29d14d7fd98c2b0b  shader_library
+base:instanced:deferred_decals_group_level:diffuse_map:fade_to_black_z_pos:normal_map  e0c5e1dff86bf2c6  shader_library
 base:instanced:deferred_decals_group_level:diffuse_map:normal_map    a0c3772f0de799e6  shader_library
 base:instanced:deferred_decals_group_level:diffuse_map:one_bit_alpha  86b9039fa0a38db6  shader_library
+base:instanced:deferred_decals_group_other:diffuse_map:double_sided:one_bit_alpha  782b3bcdbcacfc4d  shader_library
 base:instanced:deferred_decals_group_other:diffuse_map:static_lighting  71f47829a45b0f5d  shader_library
 base:instanced:deferred_decals_group_prop:diffuse_map:normal_map     75fe5327ac8d781b  shader_library
+base:instanced:deferred_decals_group_prop:diffuse_map:one_bit_alpha:self_illumination_map  776a59857034ba42  shader_library
 base:instanced:diffuse_map                                           86e67d9c23dcad94  shader_library
 base:instanced:diffuse_map:jittered_transparency:static_lighting     67c0ce5aab641f08  shader_library
 base:instanced:diffuse_map:material_map:material_tint_rgb:static_lighting  8a9d55cc4179c9cf  shader_library
 base:instanced:diffuse_map:material_map:normal_map                   498cc7a75ff33561  shader_library
 base:instanced:diffuse_map:material_map:static_lighting              ee64d9c4c7a6568a  shader_library
+base:instanced:diffuse_map:material_tint_rgb:normal_map:one_bit_alpha:silhouette:silhouette_decals_group_level:static_lighting  f82ccc528aa9bf20  shader_library
+base:instanced:diffuse_map:material_tint_rgb:normal_map:silhouette:silhouette_decals_group_level:static_lighting  37dd077b2b459502  shader_library
+base:instanced:diffuse_map:material_tint_rgb:silhouette:silhouette_decals_group_level:static_lighting  08f154d1b6f24e6f  shader_library
 base:instanced:diffuse_map:material_tint_rgb:static_lighting         353e5e09f3c8b537  shader_library
 base:instanced:diffuse_map:normal_map                                443ff6571fc868f5  shader_library
 base:instanced:diffuse_map:normal_map:static_lighting                57da7093b21fac6e  shader_library
 base:instanced:diffuse_map:self_illumination_map                     555fb40807ed45f5  shader_library
+base:instanced:diffuse_map:silhouette:silhouette_decals_group_level:static_lighting  7355547fffbd1b03  shader_library
 base:instanced:diffuse_map:static_lighting                           ddfb43ff0a090b3a  shader_library
 base:instanced:jittered_transparency                                 1a28b12e8efc172f  shader_library
 base:instanced:self_illumination_map                                 55e544a877afc55e  shader_library
@@ -712,7 +725,9 @@ blocks/d01_lava/floors/lavarock_floor_4c_4c                          1e6b5d722d1
 blocks/d01_lava/floors/lavarock_floor_4c_4c_invisibility             4f680d3ccb79e673  unit
 blocks/d01_lava/floors/lavarock_floor_border_02_4c                   3adcaa2d7b6c768c  unit
 blocks/d01_lava/floors/lavarock_floor_border_2c                      2bb227cecd2689f2  unit
+blocks/d01_lava/floors/lavarock_floor_border_2c_twosided             407ab5c0723a8c38  unit
 blocks/d01_lava/floors/lavarock_floor_border_4c                      4c2b69cfa159a445  unit
+blocks/d01_lava/floors/lavarock_floor_border_4c_twosided             bb5ee02b30a7bc64  unit
 blocks/d01_lava/floors/lavarock_floor_border_concave_2c              1b822eb9c6c95b2a  unit
 blocks/d01_lava/floors/lavarock_floor_border_concave_4c              9f2ed1c35f511875  unit
 blocks/d01_lava/floors/lavarock_floor_border_convex_2c               a485071409e8742b  unit
@@ -883,6 +898,7 @@ characters/avatar_elf/abilities/special_shadow_bomb                  ece1827a46d
 characters/avatar_elf/abilities/special_shadow_shot                  d4ac7de3e843d312  material+unit
 characters/avatar_elf/abilities/ultimate_hypersniper                 8192ca93e6134984  material+unit
 characters/avatar_elf/abilities/ultimate_wisp_projectile             d57c9b621540a090  material+unit
+characters/avatar_elf/animations/ability_lever_pull                  5703ccb9856b2757  animation
 characters/avatar_elf/animations/blink_offset                        9e1e7f11cb642a9b  animation
 characters/avatar_elf/animations/blink_open_offset                   76db7b45f02985c2  animation
 characters/avatar_elf/animations/bow_attack_fast1                    82fd54191413933f  animation
@@ -917,8 +933,10 @@ characters/avatar_elf/animations/character_select_pos02_var02        0f9510865ce
 characters/avatar_elf/animations/character_select_pos02_var03        8e5d34f815d36fc4  animation
 characters/avatar_elf/animations/character_select_pos03              7ad2aa2b68501fa9  animation
 characters/avatar_elf/animations/character_select_pos04              367a5423b9d6c342  animation
+characters/avatar_elf/animations/charselect_turndown                 da186fcf7031b79f  animation
 characters/avatar_elf/animations/charselect_turnleft                 aba232fefc051a50  animation
 characters/avatar_elf/animations/charselect_turnright                d75f17d2b12108c4  animation
+characters/avatar_elf/animations/charselect_turnup                   fb0229eeb1fdd105  animation
 characters/avatar_elf/animations/crank_turn                          17e7a1eeaea2b813  animation
 characters/avatar_elf/animations/crank_turn_idle                     3e653daaf4a15d46  animation
 characters/avatar_elf/animations/die_decapitated                     4297d4902e6c2df9  animation
@@ -996,6 +1014,7 @@ characters/avatar_necromagus/animation/charselect_01_directional_left  a7ad3bc09
 characters/avatar_necromagus/animation/charselect_01_directional_right  ea173621dd844845  animation
 characters/avatar_necromagus/animation/charselect_01_directional_up  a695dfa50dff46fc  animation
 characters/avatar_necromagus/animation/colosseum_profile             9dfdc84a8d2c5108  animation
+characters/avatar_necromagus/animation/colosseum_profile_alt1        f575a1e2f13d958a  animation
 characters/avatar_necromagus/animation/crank_turn                    2f9e41f19c41cbd0  animation
 characters/avatar_necromagus/animation/crank_turn_idle               b5026d3fb10a8001  animation
 characters/avatar_necromagus/animation/dash_backward                 3ea4806072f737b9  animation
@@ -1012,17 +1031,23 @@ characters/avatar_necromagus/animation/eye_4                         1a0ec3cc83a
 characters/avatar_necromagus/animation/hit_offset_01                 9e76183cf418747b  animation
 characters/avatar_necromagus/animation/idle                          bea28581367915af  animation
 characters/avatar_necromagus/animation/idle_left                     2be30a6b58d368e4  animation
+characters/avatar_necromagus/animation/idle_leftback                 8a855c1142c7506b  animation
 characters/avatar_necromagus/animation/idle_right                    65544ffdc82e6f72  animation
+characters/avatar_necromagus/animation/idle_rightback                144a49caaa929442  animation
 characters/avatar_necromagus/animation/knockback                     eb67ee04fd010673  animation
 characters/avatar_necromagus/animation/knockback_short               a5aa8d6a0c779d3f  animation
 characters/avatar_necromagus/animation/leap                          ffdbae46a8d94661  animation
 characters/avatar_necromagus/animation/leap_windup                   2cd9caa166df7eb6  animation
 characters/avatar_necromagus/animation/move_run                      dbdaca1db1752997  animation
 characters/avatar_necromagus/animation/move_run_left                 04167b6ccdca209d  animation
+characters/avatar_necromagus/animation/move_run_leftback             ffe4cd9a49adc53a  animation
 characters/avatar_necromagus/animation/move_run_right                62afddcaac9a8809  animation
+characters/avatar_necromagus/animation/move_run_rightback            f7a02c8cd763c2a8  animation
 characters/avatar_necromagus/animation/move_walk                     be2c26b56b131578  animation
 characters/avatar_necromagus/animation/move_walk_left                2e4005ad7c003664  animation
+characters/avatar_necromagus/animation/move_walk_leftback            2437be1600e96ac4  animation
 characters/avatar_necromagus/animation/move_walk_right               a0acf49814071d6f  animation
+characters/avatar_necromagus/animation/move_walk_rightback           638567ec527556a8  animation
 characters/avatar_necromagus/animation/push_block                    72f46535f02ac191  animation
 characters/avatar_necromagus/animation/push_block_idle               ebf29e5b91e7d750  animation
 characters/avatar_necromagus/animation/spawn_default                 b8b04564109e0033  animation
@@ -1070,6 +1095,7 @@ characters/avatar_valkyrie/abilities/projectile_shield               cd96cb1ae85
 characters/avatar_valkyrie/abilities/projectile_spear                ea018a43bc54b160  material+unit
 characters/avatar_valkyrie/abilities/special_thunder                 6fe4503b3e509972  material+unit
 characters/avatar_valkyrie/animations/ability_dash_bash              d6ff6533a4c6a531  animation
+characters/avatar_valkyrie/animations/ability_lever_pull             5aa309b0e72eed3e  animation
 characters/avatar_valkyrie/animations/attack_mace_strike             0b7fbe8d6ef35993  animation
 characters/avatar_valkyrie/animations/blink_default                  0829a76c2e672245  animation
 characters/avatar_valkyrie/animations/blink_open                     957c8c5fb0f6ed5d  animation
@@ -1086,8 +1112,10 @@ characters/avatar_valkyrie/animations/character_select_pos03         de05e0fb476
 characters/avatar_valkyrie/animations/character_select_pos03_var1    db90c9c95c14a741  animation
 characters/avatar_valkyrie/animations/character_select_pos03_var2    d8333b59c4052899  animation
 characters/avatar_valkyrie/animations/character_select_pos03_var3    0be91d1a14c306fa  animation
+characters/avatar_valkyrie/animations/character_select_turndown      e891b09b500b2bc8  animation
 characters/avatar_valkyrie/animations/character_select_turnleft      385f593538450004  animation
 characters/avatar_valkyrie/animations/character_select_turnright     bb07f3fae8781c4a  animation
+characters/avatar_valkyrie/animations/character_select_turnup        9a4536b8b49ffdbd  animation
 characters/avatar_valkyrie/animations/crank_idle                     dcc81421a12f7788  animation
 characters/avatar_valkyrie/animations/crank_turn                     b8096d066e5d1ca2  animation
 characters/avatar_valkyrie/animations/death_decapitated              9502801f8541749a  animation
@@ -1192,8 +1220,10 @@ characters/avatar_warrior/animations/character_select_pos01_var01    ebd2bf9e92e
 characters/avatar_warrior/animations/character_select_pos01_var02    41ab3fbd6a3a85a7  animation
 characters/avatar_warrior/animations/character_select_pos01_var03    cd37bd0a59217174  animation
 characters/avatar_warrior/animations/character_select_pos02          bcb0ccf67258c90a  animation
+characters/avatar_warrior/animations/character_select_pos02_turndown  8053fca819dae06b  animation
 characters/avatar_warrior/animations/character_select_pos02_turnleft  4f9c3b6f6dc2eae8  animation
 characters/avatar_warrior/animations/character_select_pos02_turnright  678b25ddd13b1392  animation
+characters/avatar_warrior/animations/character_select_pos02_turnup   dd9f44287b9f1c07  animation
 characters/avatar_warrior/animations/character_select_pos02_var01    d149488bb25b205a  animation
 characters/avatar_warrior/animations/character_select_pos02_var02    d2789738cfcaaf56  animation
 characters/avatar_warrior/animations/character_select_pos02_var03    1c6bd879faacb442  animation
@@ -1252,6 +1282,7 @@ characters/avatar_wizard/abilities/ultimate_arcaneblast              11ceae72b7b
 characters/avatar_wizard/abilities/ultimate_polymorph_projectile     919f7e6fa69a820a  material+unit
 characters/avatar_wizard/abilities/ultimate_polymorph_transform      f36f05c49f04109d  material+unit
 characters/avatar_wizard/abilities/ultimate_shield                   9b27690e4e0c332a  lua+material+unit
+characters/avatar_wizard/animations/ability_lever_pull               a0371f2caff16526  animation
 characters/avatar_wizard/animations/ability_talisman_01              f2a5775ae4c6ce1c  animation
 characters/avatar_wizard/animations/ability_talisman_02              5b0d3df75de9af3e  animation
 characters/avatar_wizard/animations/ability_talisman_03              59355778fe6cd7f8  animation
@@ -1283,8 +1314,10 @@ characters/avatar_wizard/animations/character_select_pos03           1dc07603d69
 characters/avatar_wizard/animations/character_select_pos04           7bd1f5cc0e14ea70  animation
 characters/avatar_wizard/animations/character_select_pos04_var01     ab4a802d60b12107  animation
 characters/avatar_wizard/animations/character_select_pos04_var02     f03b1ca549417c19  animation
+characters/avatar_wizard/animations/charselect_turndown              d3c141fc21e34e03  animation
 characters/avatar_wizard/animations/charselect_turnleft              2c75fa2175aa9755  animation
 characters/avatar_wizard/animations/charselect_turnright             f80bddc221be5b86  animation
+characters/avatar_wizard/animations/charselect_turnup                e3ee5415cc67ccfa  animation
 characters/avatar_wizard/animations/conjuring                        54dbec8228464b0c  animation
 characters/avatar_wizard/animations/conjuring_astral                 c0760b98c630c74a  animation
 characters/avatar_wizard/animations/conjuring_fire                   1bed96f7e7ddb4b6  animation
@@ -1404,9 +1437,11 @@ characters/boss_mummy/animations/idle                                ae37a01aca1
 characters/boss_mummy/animations/intro                               81e3326af07ad86f  animation
 characters/boss_mummy/animations/stunned_init                        75612264fb4664a0  animation
 characters/boss_mummy/animations/stunned_loop                        bb1210b4608c7f0b  animation
+characters/boss_mummy/animations/turn_left_130                       e3b929b47878ef1f  animation
 characters/boss_mummy/animations/turn_left_22                        a736f7e9d1294caa  animation
 characters/boss_mummy/animations/turn_left_45                        8bfb2681e3629c47  animation
 characters/boss_mummy/animations/turn_left_90                        f0f1045900ce954f  animation
+characters/boss_mummy/animations/turn_right_130                      0b9858fc601db786  animation
 characters/boss_mummy/animations/turn_right_22                       52d2c61aca411c99  animation
 characters/boss_mummy/animations/turn_right_45                       03ff45e0c838e38d  animation
 characters/boss_mummy/animations/turn_right_90                       211584bf749345cb  animation
@@ -2052,6 +2087,7 @@ characters/skeleton_commander/skeleton_commander_diff                c4afd788074
 characters/skeleton_commander/skeleton_commander_headless            21e1d733fd79fa02  bones+unit
 characters/skeleton_defender/animations/get_up                       26077476285000d9  animation
 characters/skeleton_defender/animations/idle                         0d90f97a5ae267be  animation
+characters/skeleton_defender/animations/noshield_stagger_back        159e47f3b2f3c453  animation
 characters/skeleton_defender/animations/taunt                        8d5851ddbaf8927e  animation
 characters/skeleton_defender/animations/walk_fast                    fecf68b6b6c8ad9b  animation
 characters/skeleton_defender/animations/walk_mid                     168972e67ce4a823  animation
@@ -2293,8 +2329,10 @@ decal_projector:deferred_decals_group_floor:deferred_decals_group_level:deferred
 decal_projector:deferred_decals_group_floor:deferred_decals_group_level:deferred_decals_group_prop:diffuse_map:normal_aware:normal_map  d792b0d11aca21b7  shader_library
 decal_projector:deferred_decals_group_floor:deferred_decals_group_level:deferred_decals_group_prop:diffuse_map:normal_map  191ee2b6b36ea604  shader_library
 decal_projector:deferred_decals_group_floor:deferred_decals_group_level:diffuse_map  30ace8fee498e8b2  shader_library
+decal_projector:deferred_decals_group_floor:deferred_decals_group_level:diffuse_map:emissive_map  f5d825a92d9e9629  shader_library
 decal_projector:deferred_decals_group_floor:deferred_decals_group_level:diffuse_map:normal_aware  4bd4cf6ba807bbda  shader_library
 decal_projector:deferred_decals_group_floor:deferred_decals_group_level:diffuse_map:normal_map  168fa124685f1783  shader_library
+decal_projector:deferred_decals_group_floor:emissive_map:normal_aware  57512ced7c2cba26  shader_library
 decals/blood_splat_black_01                                          9cdc17d1bb61b71b  material+texture
 decals/blood_splat_black_02                                          6d7d0e3eac2e05ac  material+texture
 decals/blood_splat_black_03                                          143cf1b8bc86046c  material+texture
@@ -3135,6 +3173,7 @@ effects/textures/normal_blob                                         7b4ffe740e0
 effects/textures/normal_smoke_01                                     49def6019f539a22  texture
 effects/textures/normal_spike                                        c79f6bbb693d2b0f  texture
 effects/textures/rb_blue_shockwave                                   d859d9f0fbfa668d  texture
+effects/textures/rb_disk                                             a0120a5527d81708  texture
 effects/textures/rb_fire_ring                                        57c55fce356ffd15  texture
 effects/textures/rb_fire_spiral                                      0bf14254d240fff2  texture
 effects/textures/smoke_and_sparkles                                  3f29f5959f0d0b8f  texture
@@ -4909,6 +4948,7 @@ hud/spells/void_shield                                               c97e1b82f42
 hud/talking_bubble                                                   a5d08e46868dc0aa  texture
 hud/tooltip_background                                               26dd4ca7784a96f9  texture
 hud/tooltip_bracket                                                  46ad796e4a1c1b9c  texture
+hud/voice_chatting                                                   01c96de3c37a4a16  texture
 lava_pool                                                            e8ffa073fffce53a  shader_library
 lava_pool:vegetation_bending                                         b27e6c2fb33348b4  shader_library
 light_volume                                                         fb09d65fc9e76141  shader_library
@@ -5757,6 +5797,7 @@ modules/d01_caves/quilts/base/caves_quilt_turn__x_x_e_e__03_civilization  3c80d4
 modules/d01_caves/quilts/base/caves_quilt_turn__x_x_e_e__03_spider   224cb3dd55e4da8b  level
 modules/d01_caves/quilts/base/caves_quilt_turn__x_x_e_e__04_civilization  ae2b7e50b1a88981  level
 modules/d01_caves/quilts/base/caves_quilt_turn__x_x_e_e__04_spider   5f0680444aea5ccf  level
+modules/d01_caves/quilts/encounters/caves_quilt_largeroom__eoe_xex_xix_eex__04_civilization  b339df01128e0e8c  level
 modules/d01_caves/quilts/encounters/caves_quilt_largeroom__ooo_xex_iix_xex__01_civilization  34d2afc9217fe267  level
 modules/d01_caves/quilts/encounters/caves_quilt_largeroom__ooo_xex_iix_xex__03_spider  1f56376899e25f55  level
 modules/d01_caves/quilts/encounters/caves_quilt_largeroom__ooo_xix_iii_xox__01_keydoorswest  1d9ca19e661134ef  level
@@ -6114,6 +6155,7 @@ modules/d01_lava/dungeon_tiles/lavarock_8c_8c_d_c_g_c_01             3285180eb10
 modules/d01_lava/dungeon_tiles/lavarock_8c_8c_g_g_g_g_01             209f28743112e542  level
 modules/d01_lava/dungeon_tiles/lavarock_8c_8c_g_g_g_g_02_rocks       5261f9abcf7d6d76  level
 modules/d01_lava/dungeon_tiles/lavarock_8c_8c_g_g_g_g_03_hole        4da1e8e9fb67cf4b  level
+modules/d01_lava/dungeon_tiles/lavarock_8c_8c_g_g_g_g_04_temple      c5e449bbe8eae132  level
 modules/d01_lava/dungeon_tiles/lavarock_8c_8c_g_g_g_g_05_end         42adaadad0af6bc1  level
 modules/d01_lava/dungeon_tiles/lavarock_8c_8c_g_g_g_u_01             47f4f50d5030471a  level
 modules/d01_lava/dungeon_tiles/lavarock_8c_8c_g_g_g_u_02             c4ec400d03f32f3c  level
@@ -6218,6 +6260,7 @@ modules/d01_lava/quilts/base/lava_quilt_straight__xx_e_xx_e__03_rocks  5f21e800c
 modules/d01_lava/quilts/base/lava_quilt_straight__xx_e_xx_e__03_temple  62b20c1f359a3be2  level
 modules/d01_lava/quilts/base/lava_quilt_straight__xx_e_xx_e__04_rocks  b2f8cf834a0389e5  level
 modules/d01_lava/quilts/base/lava_quilt_straight__xx_i_xx_o__01_crankbridge  5258e0dbc8f24cc9  level
+modules/d01_lava/quilts/base/lava_quilt_straight__xx_o_xx_i__01_crankbridge  08958446a27515bf  level
 modules/d01_lava/quilts/base/lava_quilt_turn__e_e_x_x__01            3fe439130b1364ef  level
 modules/d01_lava/quilts/base/lava_quilt_turn__e_e_x_x__01_rocks      c9f98c010f0adb10  level
 modules/d01_lava/quilts/base/lava_quilt_turn__e_e_x_x__01_temple     2a1bd0858dd05345  level
@@ -6421,6 +6464,8 @@ props/d01_caves/spideregg_01_spec                                    5362b5fb34a
 props/d01_caves/spiderweb_01                                         feb26df5a7383006  material+unit
 props/d01_caves/spiderweb_01_diff                                    fbcd61197e4277e4  texture
 props/d01_caves/spiked_wall_01                                       d32bbefaa8c8f518  unit
+props/d01_caves/swamp_caverock_stalagmites_01                        ba97e5bb90fa4d82  texture
+props/d01_caves/swamp_caverock_stalagmites_02                        625054110b73f071  texture
 props/d01_caves/swamp_root_01                                        97d42de24d427526  unit
 props/d01_caves/swamp_roots_01_dif                                   454306563f059f1c  texture
 props/d01_caves/swamp_roots_01_normal                                33d008cb77f0ae12  texture
@@ -6925,6 +6970,7 @@ terrain_editor_brush_marker                                          1c74b7f914e
 terrain_undergrowth                                                  040fad967b0388c0  shader_library
 test                                                                 2f4a8724618f4c63  shader_library
 textures/black                                                       5eb02239a4af4afa  texture
+textures/character_dissolve                                          b7fd674ceadfde35  texture
 textures/flat_norm                                                   5e2c73dd85e38712  texture
 textures/outline                                                     3b0ba51fc2511849  texture
 textures/placeholder                                                 b4c5957b3e239a98  texture
@@ -6933,6 +6979,7 @@ textures/white                                                       3bee8d0b6d9
 tone_mapping                                                         427b0aee93e5690d  shader_library
 tone_mapping:dust                                                    ead2fbc0dc09e8b7  shader_library
 tone_mapping:hdr                                                     24757388e8a4ccaf  shader_library
+tone_mapping:hdr:dust                                                d82818735ba6fdf2  shader_library
 vo_ssao:ssao_hq                                                      5dd5f41ade274c78  shader_library
 vo_ssao:ssao_lq                                                      c2463caa00cb305e  shader_library
 volumetric_fog                                                       6a730d3b08515ce7  shader_library
@@ -6940,5 +6987,5 @@ volumetric_fog:color_map:octave_2                                    3d22237cc6b
 volumetric_fog:octave_2                                              176f8cdc1eb6631f  shader_library
 volumetric_fog:octave_2:octave_3                                     7f9b5b71ff68cddc  shader_library
 
-6,938 names
-generated 2026-10-21 07:11
+6,985 names
+generated 2026-11-30 12:20

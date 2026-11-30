@@ -303,7 +303,6 @@ fecc30fb935879ab	core/rendering/renderer
 506b35952eb379db	modules/d01_caves/resources
 5b6437107c269db5	modules/d01_caves/resources
 5e963fc690185df3	modules/d01_caves/resources
-625054110b73f071	modules/d01_caves/resources
 63bb0860beef4cb8	modules/d01_caves/resources
 66f6602d7f146925	modules/d01_caves/resources
 6b34783d8552c07f	modules/d01_caves/resources
@@ -336,11 +335,9 @@ b2f3e16c8530496b	modules/d01_caves/resources
 b3221b624b69151c	modules/d01_caves/resources
 b473924563f9b637	modules/d01_caves/resources
 b749df543ba75b9d	modules/d01_caves/resources
-ba97e5bb90fa4d82	modules/d01_caves/resources
 bea8ad587db7b07a	modules/d01_caves/resources
 bed3e7a03984815b	modules/d01_caves/resources
 c292bb93ae4cac75	modules/d01_caves/resources
-c5e449bbe8eae132	modules/d01_caves/resources
 c7e9ade4017781ca	modules/d01_caves/resources
 ca20dec7d6ad410c	modules/d01_caves/resources
 ca90915518001ff7	modules/d01_caves/resources
@@ -406,7 +403,6 @@ fe67aeb5cff90f31	modules/d01_caves/resources
 5eeb04a5197cffbf	modules/d01_crypt/resources
 60b33a8f413266fd	modules/d01_crypt/resources
 61dcc60e7a046dc0	modules/d01_crypt/resources
-625054110b73f071	modules/d01_crypt/resources
 63bb0860beef4cb8	modules/d01_crypt/resources
 66f6602d7f146925	modules/d01_crypt/resources
 6780a25953dabd61	modules/d01_crypt/resources
@@ -440,7 +436,6 @@ b0f42be75f8b3d3d	modules/d01_crypt/resources
 b1db19ff8027e143	modules/d01_crypt/resources
 b2f3e16c8530496b	modules/d01_crypt/resources
 b749df543ba75b9d	modules/d01_crypt/resources
-ba97e5bb90fa4d82	modules/d01_crypt/resources
 bbf84befad10b1ba	modules/d01_crypt/resources
 bc08349f0bfb68ac	modules/d01_crypt/resources
 bea8ad587db7b07a	modules/d01_crypt/resources
@@ -530,7 +525,6 @@ fe67aeb5cff90f31	modules/d01_hub_room/resources
 05b95a956d2b2f06	modules/d01_lava/resources
 06915753e1b3d147	modules/d01_lava/resources
 06abc9c97144e9b1	modules/d01_lava/resources
-08958446a27515bf	modules/d01_lava/resources
 0b33e10b909fb2a1	modules/d01_lava/resources
 0cdf3e987c3436ef	modules/d01_lava/resources
 1495c238adecc26c	modules/d01_lava/resources
@@ -604,7 +598,6 @@ bdfb7da18607f132	modules/d01_lava/resources
 bea8ad587db7b07a	modules/d01_lava/resources
 bed3e7a03984815b	modules/d01_lava/resources
 c292bb93ae4cac75	modules/d01_lava/resources
-c5e449bbe8eae132	modules/d01_lava/resources
 c7e9ade4017781ca	modules/d01_lava/resources
 ca13fb79f6ea48a1	modules/d01_lava/resources
 cb81cf0d6612bbd2	modules/d01_lava/resources
@@ -653,7 +646,6 @@ ff3a0dbffaf5f94d	modules/d01_lava/resources
 4cf7f2c3ef37b1af	modules/menu/resources
 4f9acfb85f109970	modules/menu/resources
 506b35952eb379db	modules/menu/resources
-625054110b73f071	modules/menu/resources
 66f6602d7f146925	modules/menu/resources
 6b34783d8552c07f	modules/menu/resources
 6efc0d9a4d3c1622	modules/menu/resources
@@ -679,7 +671,6 @@ b2f3e16c8530496b	modules/menu/resources
 b5593cd3a2ee7b20	modules/menu/resources
 b61465cf404de905	modules/menu/resources
 b749df543ba75b9d	modules/menu/resources
-ba97e5bb90fa4d82	modules/menu/resources
 bc08349f0bfb68ac	modules/menu/resources
 be1ee46f286de56e	modules/menu/resources
 bea8ad587db7b07a	modules/menu/resources
@@ -756,7 +747,6 @@ fe67aeb5cff90f31	modules/menu/resources
 9e6da8e2a9894868	resource_packages/all_effects
 9efdd1ba4a009cf2	resource_packages/all_effects
 a0002f1d4c04f787	resource_packages/all_effects
-a0120a5527d81708	resource_packages/all_effects
 a37df39646e385d5	resource_packages/all_effects
 a5b7cf4d58b6cfad	resource_packages/all_effects
 a68f27328e0e7fb0	resource_packages/all_effects
@@ -871,7 +861,6 @@ e40f69bdf55bc8f5	resource_packages/crypt_boss
 0d1857a74ca2f5a1	resource_packages/d01_arcade
 0efcadd658fc2020	resource_packages/d01_arcade
 145fec7b99dd09f0	resource_packages/d01_arcade
-159e47f3b2f3c453	resource_packages/d01_arcade
 162395853f9f340a	resource_packages/d01_arcade
 182792aec5c3e6fd	resource_packages/d01_arcade
 194a7e8c5aba053e	resource_packages/d01_arcade
@@ -1062,7 +1051,6 @@ fc032ef96ad30e8e	resource_packages/d01_caves
 0d1857a74ca2f5a1	resource_packages/d01_crypt
 0efcadd658fc2020	resource_packages/d01_crypt
 145fec7b99dd09f0	resource_packages/d01_crypt
-159e47f3b2f3c453	resource_packages/d01_crypt
 162395853f9f340a	resource_packages/d01_crypt
 182792aec5c3e6fd	resource_packages/d01_crypt
 194a7e8c5aba053e	resource_packages/d01_crypt
@@ -1239,7 +1227,6 @@ ad5beedd191dbdb5	resource_packages/d01_lava
 adadaff371454b2b	resource_packages/d01_lava
 b000b7d45222c58f	resource_packages/d01_lava
 b20688621a57915b	resource_packages/d01_lava
-b7fd674ceadfde35	resource_packages/d01_lava
 bc99b94c8d93c478	resource_packages/d01_lava
 bf87e8eb1f034e4e	resource_packages/d01_lava
 c30ee006e3cd0469	resource_packages/d01_lava
@@ -1291,7 +1278,6 @@ ef0019e35845e5f0	resource_packages/heroes/elf_banks
 52a7652c2a81dc79	resource_packages/heroes/elf_base
 5541a1e2aa609c4a	resource_packages/heroes/elf_base
 559155d644cfbe1c	resource_packages/heroes/elf_base
-5703ccb9856b2757	resource_packages/heroes/elf_base
 61dcc60e7a046dc0	resource_packages/heroes/elf_base
 6fce6c0b5b6d6f22	resource_packages/heroes/elf_base
 77a3db38f598023c	resource_packages/heroes/elf_base
@@ -1375,7 +1361,6 @@ a9b565b6f2212265	resource_packages/heroes/valkyrie_banks
 4cefbb36a16bba20	resource_packages/heroes/valkyrie_base
 5541a1e2aa609c4a	resource_packages/heroes/valkyrie_base
 559155d644cfbe1c	resource_packages/heroes/valkyrie_base
-5aa309b0e72eed3e	resource_packages/heroes/valkyrie_base
 60cae3b1ac633d5a	resource_packages/heroes/valkyrie_base
 61dcc60e7a046dc0	resource_packages/heroes/valkyrie_base
 76daf87ef6891e63	resource_packages/heroes/valkyrie_base
@@ -1475,7 +1460,6 @@ ffb9f7a3ddef9487	resource_packages/heroes/warrior_equipment
 90eec8ec737591f9	resource_packages/heroes/wizard_base
 9497e9eea84b1292	resource_packages/heroes/wizard_base
 98638cfaf1a3cd82	resource_packages/heroes/wizard_base
-a0371f2caff16526	resource_packages/heroes/wizard_base
 c98952dfa207d30b	resource_packages/heroes/wizard_base
 cbcf29b9b2fa1294	resource_packages/heroes/wizard_base
 efeaf3ac3465bb85	resource_packages/heroes/wizard_base
@@ -1492,7 +1476,6 @@ c01c37816b794f76	resource_packages/heroes/wizard_capes
 bfcc23881d9d0ac3	resource_packages/heroes/wizard_equipment
 d5fd50b3dadc7726	resource_packages/heroes/wizard_equipment
 015e97806f1576ef	resource_packages/menu
-01c96de3c37a4a16	resource_packages/menu
 01d4b1da2fcd59ff	resource_packages/menu
 049e0a1efa42d921	resource_packages/menu
 0863aaf66df2b9b7	resource_packages/menu
@@ -1652,7 +1635,6 @@ fceb8f6ef22243ec	resource_packages/misc_units
 0efcadd658fc2020	resource_packages/morak
 11cfec1d7b62c450	resource_packages/morak
 1485ef6dc6afc593	resource_packages/morak
-159e47f3b2f3c453	resource_packages/morak
 1dd7643124f38058	resource_packages/morak
 1e40e2374b769163	resource_packages/morak
 1e6f1ce7cd4c1d09	resource_packages/morak

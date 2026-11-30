@@ -1,6 +1,7 @@
-6,938 names in 48 type groups, alphabetical within each (generated 2026-10-21 07:11)
-### animation  (943 names)
+6,985 names in 48 type groups, alphabetical within each (generated 2026-11-30 12:20)
+### animation  (964 names)
 -----------------------------
+characters/avatar_elf/animations/ability_lever_pull                  5703ccb9856b2757
 characters/avatar_elf/animations/blink_offset                        9e1e7f11cb642a9b
 characters/avatar_elf/animations/blink_open_offset                   76db7b45f02985c2
 characters/avatar_elf/animations/bow_attack_fast1                    82fd54191413933f
@@ -35,8 +36,10 @@ characters/avatar_elf/animations/character_select_pos02_var02        0f9510865ce
 characters/avatar_elf/animations/character_select_pos02_var03        8e5d34f815d36fc4
 characters/avatar_elf/animations/character_select_pos03              7ad2aa2b68501fa9
 characters/avatar_elf/animations/character_select_pos04              367a5423b9d6c342
+characters/avatar_elf/animations/charselect_turndown                 da186fcf7031b79f
 characters/avatar_elf/animations/charselect_turnleft                 aba232fefc051a50
 characters/avatar_elf/animations/charselect_turnright                d75f17d2b12108c4
+characters/avatar_elf/animations/charselect_turnup                   fb0229eeb1fdd105
 characters/avatar_elf/animations/crank_turn                          17e7a1eeaea2b813
 characters/avatar_elf/animations/crank_turn_idle                     3e653daaf4a15d46
 characters/avatar_elf/animations/die_decapitated                     4297d4902e6c2df9
@@ -93,6 +96,7 @@ characters/avatar_necromagus/animation/charselect_01_directional_left  a7ad3bc09
 characters/avatar_necromagus/animation/charselect_01_directional_right  ea173621dd844845
 characters/avatar_necromagus/animation/charselect_01_directional_up  a695dfa50dff46fc
 characters/avatar_necromagus/animation/colosseum_profile             9dfdc84a8d2c5108
+characters/avatar_necromagus/animation/colosseum_profile_alt1        f575a1e2f13d958a
 characters/avatar_necromagus/animation/crank_turn                    2f9e41f19c41cbd0
 characters/avatar_necromagus/animation/crank_turn_idle               b5026d3fb10a8001
 characters/avatar_necromagus/animation/dash_backward                 3ea4806072f737b9
@@ -109,17 +113,23 @@ characters/avatar_necromagus/animation/eye_4                         1a0ec3cc83a
 characters/avatar_necromagus/animation/hit_offset_01                 9e76183cf418747b
 characters/avatar_necromagus/animation/idle                          bea28581367915af
 characters/avatar_necromagus/animation/idle_left                     2be30a6b58d368e4
+characters/avatar_necromagus/animation/idle_leftback                 8a855c1142c7506b
 characters/avatar_necromagus/animation/idle_right                    65544ffdc82e6f72
+characters/avatar_necromagus/animation/idle_rightback                144a49caaa929442
 characters/avatar_necromagus/animation/knockback                     eb67ee04fd010673
 characters/avatar_necromagus/animation/knockback_short               a5aa8d6a0c779d3f
 characters/avatar_necromagus/animation/leap                          ffdbae46a8d94661
 characters/avatar_necromagus/animation/leap_windup                   2cd9caa166df7eb6
 characters/avatar_necromagus/animation/move_run                      dbdaca1db1752997
 characters/avatar_necromagus/animation/move_run_left                 04167b6ccdca209d
+characters/avatar_necromagus/animation/move_run_leftback             ffe4cd9a49adc53a
 characters/avatar_necromagus/animation/move_run_right                62afddcaac9a8809
+characters/avatar_necromagus/animation/move_run_rightback            f7a02c8cd763c2a8
 characters/avatar_necromagus/animation/move_walk                     be2c26b56b131578
 characters/avatar_necromagus/animation/move_walk_left                2e4005ad7c003664
+characters/avatar_necromagus/animation/move_walk_leftback            2437be1600e96ac4
 characters/avatar_necromagus/animation/move_walk_right               a0acf49814071d6f
+characters/avatar_necromagus/animation/move_walk_rightback           638567ec527556a8
 characters/avatar_necromagus/animation/push_block                    72f46535f02ac191
 characters/avatar_necromagus/animation/push_block_idle               ebf29e5b91e7d750
 characters/avatar_necromagus/animation/spawn_default                 b8b04564109e0033
@@ -140,6 +150,7 @@ characters/avatar_necromagus_summoned_soldier/animations/salute      af807200222
 characters/avatar_necromagus_summoned_soldier/animations/shakes      95ed7d9bd9a7df5f
 characters/avatar_necromagus_summoned_soldier/animations/spawn       498d3dc33f6a4d56
 characters/avatar_valkyrie/animations/ability_dash_bash              d6ff6533a4c6a531
+characters/avatar_valkyrie/animations/ability_lever_pull             5aa309b0e72eed3e
 characters/avatar_valkyrie/animations/attack_mace_strike             0b7fbe8d6ef35993
 characters/avatar_valkyrie/animations/blink_default                  0829a76c2e672245
 characters/avatar_valkyrie/animations/blink_open                     957c8c5fb0f6ed5d
@@ -156,8 +167,10 @@ characters/avatar_valkyrie/animations/character_select_pos03         de05e0fb476
 characters/avatar_valkyrie/animations/character_select_pos03_var1    db90c9c95c14a741
 characters/avatar_valkyrie/animations/character_select_pos03_var2    d8333b59c4052899
 characters/avatar_valkyrie/animations/character_select_pos03_var3    0be91d1a14c306fa
+characters/avatar_valkyrie/animations/character_select_turndown      e891b09b500b2bc8
 characters/avatar_valkyrie/animations/character_select_turnleft      385f593538450004
 characters/avatar_valkyrie/animations/character_select_turnright     bb07f3fae8781c4a
+characters/avatar_valkyrie/animations/character_select_turnup        9a4536b8b49ffdbd
 characters/avatar_valkyrie/animations/crank_idle                     dcc81421a12f7788
 characters/avatar_valkyrie/animations/crank_turn                     b8096d066e5d1ca2
 characters/avatar_valkyrie/animations/death_decapitated              9502801f8541749a
@@ -254,8 +267,10 @@ characters/avatar_warrior/animations/character_select_pos01_var01    ebd2bf9e92e
 characters/avatar_warrior/animations/character_select_pos01_var02    41ab3fbd6a3a85a7
 characters/avatar_warrior/animations/character_select_pos01_var03    cd37bd0a59217174
 characters/avatar_warrior/animations/character_select_pos02          bcb0ccf67258c90a
+characters/avatar_warrior/animations/character_select_pos02_turndown  8053fca819dae06b
 characters/avatar_warrior/animations/character_select_pos02_turnleft  4f9c3b6f6dc2eae8
 characters/avatar_warrior/animations/character_select_pos02_turnright  678b25ddd13b1392
+characters/avatar_warrior/animations/character_select_pos02_turnup   dd9f44287b9f1c07
 characters/avatar_warrior/animations/character_select_pos02_var01    d149488bb25b205a
 characters/avatar_warrior/animations/character_select_pos02_var02    d2789738cfcaaf56
 characters/avatar_warrior/animations/character_select_pos02_var03    1c6bd879faacb442
@@ -287,6 +302,7 @@ characters/avatar_warrior/animations/spawn_default                   4a8737069e3
 characters/avatar_warrior/animations/stagger_medium1                 28e7e764d39cf678
 characters/avatar_warrior/animations/tilt_left                       4670c554cf5668b8
 characters/avatar_warrior/animations/tilt_right                      26c8c26e21c6e27d
+characters/avatar_wizard/animations/ability_lever_pull               a0371f2caff16526
 characters/avatar_wizard/animations/ability_talisman_01              f2a5775ae4c6ce1c
 characters/avatar_wizard/animations/ability_talisman_02              5b0d3df75de9af3e
 characters/avatar_wizard/animations/ability_talisman_03              59355778fe6cd7f8
@@ -318,8 +334,10 @@ characters/avatar_wizard/animations/character_select_pos03           1dc07603d69
 characters/avatar_wizard/animations/character_select_pos04           7bd1f5cc0e14ea70
 characters/avatar_wizard/animations/character_select_pos04_var01     ab4a802d60b12107
 characters/avatar_wizard/animations/character_select_pos04_var02     f03b1ca549417c19
+characters/avatar_wizard/animations/charselect_turndown              d3c141fc21e34e03
 characters/avatar_wizard/animations/charselect_turnleft              2c75fa2175aa9755
 characters/avatar_wizard/animations/charselect_turnright             f80bddc221be5b86
+characters/avatar_wizard/animations/charselect_turnup                e3ee5415cc67ccfa
 characters/avatar_wizard/animations/conjuring                        54dbec8228464b0c
 characters/avatar_wizard/animations/conjuring_astral                 c0760b98c630c74a
 characters/avatar_wizard/animations/conjuring_fire                   1bed96f7e7ddb4b6
@@ -411,9 +429,11 @@ characters/boss_mummy/animations/idle                                ae37a01aca1
 characters/boss_mummy/animations/intro                               81e3326af07ad86f
 characters/boss_mummy/animations/stunned_init                        75612264fb4664a0
 characters/boss_mummy/animations/stunned_loop                        bb1210b4608c7f0b
+characters/boss_mummy/animations/turn_left_130                       e3b929b47878ef1f
 characters/boss_mummy/animations/turn_left_22                        a736f7e9d1294caa
 characters/boss_mummy/animations/turn_left_45                        8bfb2681e3629c47
 characters/boss_mummy/animations/turn_left_90                        f0f1045900ce954f
+characters/boss_mummy/animations/turn_right_130                      0b9858fc601db786
 characters/boss_mummy/animations/turn_right_22                       52d2c61aca411c99
 characters/boss_mummy/animations/turn_right_45                       03ff45e0c838e38d
 characters/boss_mummy/animations/turn_right_90                       211584bf749345cb
@@ -810,6 +830,7 @@ characters/skeleton_commander/animations/stagger_right_1             a89636f1e12
 characters/skeleton_commander/animations/taunt                       82d66da6960b3957
 characters/skeleton_defender/animations/get_up                       26077476285000d9
 characters/skeleton_defender/animations/idle                         0d90f97a5ae267be
+characters/skeleton_defender/animations/noshield_stagger_back        159e47f3b2f3c453
 characters/skeleton_defender/animations/taunt                        8d5851ddbaf8927e
 characters/skeleton_defender/animations/walk_fast                    fecf68b6b6c8ad9b
 characters/skeleton_defender/animations/walk_mid                     168972e67ce4a823
@@ -1292,7 +1313,7 @@ foundation/fonts/debug_large                                         992d9e81d9b
 foundation/fonts/debug_medium                                        974896cd1d834b94
 foundation/fonts/debug_small                                         7cf5abc20d160486
 
-### level  (669 names)
+### level  (672 names)
 -------------------------
 modules/d01_caves/arena/caves_arena01                                314594df2a1203f9
 modules/d01_caves/arena/caves_arena02                                ef83a248b58faa14
@@ -1418,6 +1439,7 @@ modules/d01_caves/quilts/base/caves_quilt_turn__x_x_e_e__03_civilization  3c80d4
 modules/d01_caves/quilts/base/caves_quilt_turn__x_x_e_e__03_spider   224cb3dd55e4da8b
 modules/d01_caves/quilts/base/caves_quilt_turn__x_x_e_e__04_civilization  ae2b7e50b1a88981
 modules/d01_caves/quilts/base/caves_quilt_turn__x_x_e_e__04_spider   5f0680444aea5ccf
+modules/d01_caves/quilts/encounters/caves_quilt_largeroom__eoe_xex_xix_eex__04_civilization  b339df01128e0e8c
 modules/d01_caves/quilts/encounters/caves_quilt_largeroom__ooo_xex_iix_xex__01_civilization  34d2afc9217fe267
 modules/d01_caves/quilts/encounters/caves_quilt_largeroom__ooo_xex_iix_xex__03_spider  1f56376899e25f55
 modules/d01_caves/quilts/encounters/caves_quilt_largeroom__ooo_xix_iii_xox__01_keydoorswest  1d9ca19e661134ef
@@ -1769,6 +1791,7 @@ modules/d01_lava/dungeon_tiles/lavarock_8c_8c_d_c_g_c_01             3285180eb10
 modules/d01_lava/dungeon_tiles/lavarock_8c_8c_g_g_g_g_01             209f28743112e542
 modules/d01_lava/dungeon_tiles/lavarock_8c_8c_g_g_g_g_02_rocks       5261f9abcf7d6d76
 modules/d01_lava/dungeon_tiles/lavarock_8c_8c_g_g_g_g_03_hole        4da1e8e9fb67cf4b
+modules/d01_lava/dungeon_tiles/lavarock_8c_8c_g_g_g_g_04_temple      c5e449bbe8eae132
 modules/d01_lava/dungeon_tiles/lavarock_8c_8c_g_g_g_g_05_end         42adaadad0af6bc1
 modules/d01_lava/dungeon_tiles/lavarock_8c_8c_g_g_g_u_01             47f4f50d5030471a
 modules/d01_lava/dungeon_tiles/lavarock_8c_8c_g_g_g_u_02             c4ec400d03f32f3c
@@ -1873,6 +1896,7 @@ modules/d01_lava/quilts/base/lava_quilt_straight__xx_e_xx_e__03_rocks  5f21e800c
 modules/d01_lava/quilts/base/lava_quilt_straight__xx_e_xx_e__03_temple  62b20c1f359a3be2
 modules/d01_lava/quilts/base/lava_quilt_straight__xx_e_xx_e__04_rocks  b2f8cf834a0389e5
 modules/d01_lava/quilts/base/lava_quilt_straight__xx_i_xx_o__01_crankbridge  5258e0dbc8f24cc9
+modules/d01_lava/quilts/base/lava_quilt_straight__xx_o_xx_i__01_crankbridge  08958446a27515bf
 modules/d01_lava/quilts/base/lava_quilt_turn__e_e_x_x__01            3fe439130b1364ef
 modules/d01_lava/quilts/base/lava_quilt_turn__e_e_x_x__01_rocks      c9f98c010f0adb10
 modules/d01_lava/quilts/base/lava_quilt_turn__e_e_x_x__01_temple     2a1bd0858dd05345
@@ -4403,7 +4427,7 @@ shaders/vampire_heart_ring                                           5462b216fba
 ----------------------------------
 gameobjects/spawners/spawner_damage_effect_energy                    fd7c4e9e6372dd49
 
-### shader_library  (472 names)
+### shader_library  (488 names)
 ----------------------------------
 action                                                               2ea4b24f2bbff9cf
 additive:diffuse_map                                                 313f2587f1dcadfb
@@ -4545,24 +4569,37 @@ base:diffuse_map:silhouette:silhouette_decals_group_level:static_lighting  53caf
 base:diffuse_map:skinned_3weights                                    91fc12e7ff45919c
 base:diffuse_map:skinned_3weights:static_lighting                    5c9fba73b69688a1
 base:diffuse_map:static_lighting                                     6f56e8809ea4d0e2
+base:diffuse_map:static_lighting:instanced                           77899b4e9aa2e014
 base:double_sided                                                    d0036635993570cb
 base:instanced                                                       47e318587146fb0d
+base:instanced:colored_specular:diffuse_map                          b014597629df4899
+base:instanced:colored_specular:diffuse_map:material_tint_rgb:static_lighting  42f82e1cc8e8edcf
+base:instanced:colored_specular:diffuse_map:normal_map               36d71f0a0a7cdd5a
+base:instanced:colored_specular:diffuse_map:self_illumination_map    b14b62c0f838a27b
+base:instanced:deferred_decals_group_floor:diffuse_map:material_map  e21e6d4c0560b33c
 base:instanced:deferred_decals_group_floor:diffuse_map:normal_map    8bfbe6c5382be03a
 base:instanced:deferred_decals_group_level                           11bf0dbf40951969
 base:instanced:deferred_decals_group_level:diffuse_map               29d14d7fd98c2b0b
+base:instanced:deferred_decals_group_level:diffuse_map:fade_to_black_z_pos:normal_map  e0c5e1dff86bf2c6
 base:instanced:deferred_decals_group_level:diffuse_map:normal_map    a0c3772f0de799e6
 base:instanced:deferred_decals_group_level:diffuse_map:one_bit_alpha  86b9039fa0a38db6
+base:instanced:deferred_decals_group_other:diffuse_map:double_sided:one_bit_alpha  782b3bcdbcacfc4d
 base:instanced:deferred_decals_group_other:diffuse_map:static_lighting  71f47829a45b0f5d
 base:instanced:deferred_decals_group_prop:diffuse_map:normal_map     75fe5327ac8d781b
+base:instanced:deferred_decals_group_prop:diffuse_map:one_bit_alpha:self_illumination_map  776a59857034ba42
 base:instanced:diffuse_map                                           86e67d9c23dcad94
 base:instanced:diffuse_map:jittered_transparency:static_lighting     67c0ce5aab641f08
 base:instanced:diffuse_map:material_map:material_tint_rgb:static_lighting  8a9d55cc4179c9cf
 base:instanced:diffuse_map:material_map:normal_map                   498cc7a75ff33561
 base:instanced:diffuse_map:material_map:static_lighting              ee64d9c4c7a6568a
+base:instanced:diffuse_map:material_tint_rgb:normal_map:one_bit_alpha:silhouette:silhouette_decals_group_level:static_lighting  f82ccc528aa9bf20
+base:instanced:diffuse_map:material_tint_rgb:normal_map:silhouette:silhouette_decals_group_level:static_lighting  37dd077b2b459502
+base:instanced:diffuse_map:material_tint_rgb:silhouette:silhouette_decals_group_level:static_lighting  08f154d1b6f24e6f
 base:instanced:diffuse_map:material_tint_rgb:static_lighting         353e5e09f3c8b537
 base:instanced:diffuse_map:normal_map                                443ff6571fc868f5
 base:instanced:diffuse_map:normal_map:static_lighting                57da7093b21fac6e
 base:instanced:diffuse_map:self_illumination_map                     555fb40807ed45f5
+base:instanced:diffuse_map:silhouette:silhouette_decals_group_level:static_lighting  7355547fffbd1b03
 base:instanced:diffuse_map:static_lighting                           ddfb43ff0a090b3a
 base:instanced:jittered_transparency                                 1a28b12e8efc172f
 base:instanced:self_illumination_map                                 55e544a877afc55e
@@ -4722,8 +4759,10 @@ decal_projector:deferred_decals_group_floor:deferred_decals_group_level:deferred
 decal_projector:deferred_decals_group_floor:deferred_decals_group_level:deferred_decals_group_prop:diffuse_map:normal_aware:normal_map  d792b0d11aca21b7
 decal_projector:deferred_decals_group_floor:deferred_decals_group_level:deferred_decals_group_prop:diffuse_map:normal_map  191ee2b6b36ea604
 decal_projector:deferred_decals_group_floor:deferred_decals_group_level:diffuse_map  30ace8fee498e8b2
+decal_projector:deferred_decals_group_floor:deferred_decals_group_level:diffuse_map:emissive_map  f5d825a92d9e9629
 decal_projector:deferred_decals_group_floor:deferred_decals_group_level:diffuse_map:normal_aware  4bd4cf6ba807bbda
 decal_projector:deferred_decals_group_floor:deferred_decals_group_level:diffuse_map:normal_map  168fa124685f1783
+decal_projector:deferred_decals_group_floor:emissive_map:normal_aware  57512ced7c2cba26
 depth_blur                                                           4a7f58339a77c149
 depth_fog                                                            59c75728edeace8b
 dof:apply                                                            cc1515f1582ae20a
@@ -4871,6 +4910,7 @@ test                                                                 2f4a8724618
 tone_mapping                                                         427b0aee93e5690d
 tone_mapping:dust                                                    ead2fbc0dc09e8b7
 tone_mapping:hdr                                                     24757388e8a4ccaf
+tone_mapping:hdr:dust                                                d82818735ba6fdf2
 vo_ssao:ssao_hq                                                      5dd5f41ade274c78
 vo_ssao:ssao_lq                                                      c2463caa00cb305e
 volumetric_fog                                                       6a730d3b08515ce7
@@ -4950,7 +4990,7 @@ gameobjects/spawners/spawner_t1                                      95d42a91eac
 ---------------------------
 localization/game_strings                                            b64470f86611db9a
 
-### texture  (1472 names)
+### texture  (1477 names)
 ---------------------------
 achievement_icons/accomplished_master                                0e3e0172a8c2101c
 achievement_icons/accomplished_master_locked                         e96f0b0ed15cd156
@@ -5487,6 +5527,7 @@ effects/textures/normal_blob                                         7b4ffe740e0
 effects/textures/normal_smoke_01                                     49def6019f539a22
 effects/textures/normal_spike                                        c79f6bbb693d2b0f
 effects/textures/rb_blue_shockwave                                   d859d9f0fbfa668d
+effects/textures/rb_disk                                             a0120a5527d81708
 effects/textures/rb_fire_ring                                        57c55fce356ffd15
 effects/textures/rb_fire_spiral                                      0bf14254d240fff2
 effects/textures/smoke_and_sparkles                                  3f29f5959f0d0b8f
@@ -5961,6 +6002,7 @@ hud/spells/void_shield                                               c97e1b82f42
 hud/talking_bubble                                                   a5d08e46868dc0aa
 hud/tooltip_background                                               26dd4ca7784a96f9
 hud/tooltip_bracket                                                  46ad796e4a1c1b9c
+hud/voice_chatting                                                   01c96de3c37a4a16
 loading_screens/caves_01                                             a55080aad80f291a
 loading_screens/crypt_01                                             7b095681bc52e08b
 loading_screens/lava_01                                              f894d27d8bd648da
@@ -6305,6 +6347,8 @@ props/d01_caves/spider_den_wall_02_norm                              88aaf2bd541
 props/d01_caves/spideregg_01_diff                                    591110e180a4da4e
 props/d01_caves/spideregg_01_spec                                    5362b5fb34a1c055
 props/d01_caves/spiderweb_01_diff                                    fbcd61197e4277e4
+props/d01_caves/swamp_caverock_stalagmites_01                        ba97e5bb90fa4d82
+props/d01_caves/swamp_caverock_stalagmites_02                        625054110b73f071
 props/d01_caves/swamp_roots_01_dif                                   454306563f059f1c
 props/d01_caves/swamp_roots_01_normal                                33d008cb77f0ae12
 props/d01_caves/swamp_stone_01_dif                                   1c390fc44e58cba8
@@ -6419,6 +6463,7 @@ rendering/color_grading_vignette_crypts                              721d732ce7d
 rendering/fog_colormap_caves_02                                      6dd96c32fd5de852
 rendering/ss_dust                                                    41171635596c83d6
 textures/black                                                       5eb02239a4af4afa
+textures/character_dissolve                                          b7fd674ceadfde35
 textures/flat_norm                                                   5e2c73dd85e38712
 textures/outline                                                     3b0ba51fc2511849
 textures/placeholder                                                 b4c5957b3e239a98
@@ -6607,7 +6652,7 @@ elias/lava_boss/audio/2_0_1                                          3994c42eafe
 elias/lava_labyrinth/audio/1_0_1                                     a2b70f488c1b1c7f
 elias/lava_labyrinth/audio/2_0_1                                     8c9a9f61e6252381
 
-### unit  (455 names)
+### unit  (457 names)
 ------------------------
 blocks/d01_caves/borders/caverock_border_low_2c                      9b3a4d0e5c0761ae
 blocks/d01_caves/borders/caverock_border_low_4c                      069799920d0873d3
@@ -6751,7 +6796,9 @@ blocks/d01_lava/floors/lavarock_floor_4c_4c                          1e6b5d722d1
 blocks/d01_lava/floors/lavarock_floor_4c_4c_invisibility             4f680d3ccb79e673
 blocks/d01_lava/floors/lavarock_floor_border_02_4c                   3adcaa2d7b6c768c
 blocks/d01_lava/floors/lavarock_floor_border_2c                      2bb227cecd2689f2
+blocks/d01_lava/floors/lavarock_floor_border_2c_twosided             407ab5c0723a8c38
 blocks/d01_lava/floors/lavarock_floor_border_4c                      4c2b69cfa159a445
+blocks/d01_lava/floors/lavarock_floor_border_4c_twosided             bb5ee02b30a7bc64
 blocks/d01_lava/floors/lavarock_floor_border_concave_2c              1b822eb9c6c95b2a
 blocks/d01_lava/floors/lavarock_floor_border_concave_4c              9f2ed1c35f511875
 blocks/d01_lava/floors/lavarock_floor_border_convex_2c               a485071409e8742b

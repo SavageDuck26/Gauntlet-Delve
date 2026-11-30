@@ -1,20 +1,20 @@
 GAUNTLET NAME-RECOVERY PROGRESS
 ==================================================================================================
-generated 2026-10-23 23:02   (regenerate with: python3 make_progress_report.py)
+generated 2026-11-30 12:20   (regenerate with: python3 make_progress_report.py)
 
 1. HEADLINE
 --------------------------------------------------------------------------------------------------
   catalogue rows                   20,000
-  rows with a name                 18,068   (90.34%)
+  rows with a name                 18,086   (90.43%)
   unique hashes in catalogue        7,805
-  unique hashes resolved            6,974
-  unique hashes UNRESOLVED            831
-  names in the overlay              6,974
-  hits in matches.tsv (ever)        6,371
+  unique hashes resolved            6,985
+  unique hashes UNRESOLVED            820
+  names in the overlay              6,985
+  hits in matches.tsv (ever)        6,382
   sweeps with a status log             28
-  unreachable (no named ref)           33   of which orphans 33
+  unreachable (no named ref)           32   of which orphans 32
 
-  note: 05_summary.txt reports "Unresolved 1976" - that is the CATALOGUE
+  note: 05_summary.txt reports "Unresolved 1914" - that is the CATALOGUE
   build's own count: hash_database.json MERGED with the overlays, taken at build time.
   So it is a snapshot - it moves when the catalogue is rebuilt (SCRIPTS.md,
   "Regenerating the catalogue after recovery work"), not when a single name lands.
@@ -22,34 +22,34 @@ generated 2026-10-23 23:02   (regenerate with: python3 make_progress_report.py)
 
 2. COVERAGE BY TYPE   (rows named / rows unresolved / unique unresolved)
 --------------------------------------------------------------------------------------------------
-  animation                    1,756 /    520 /    286
-  texture                      4,113 /    658 /    246
+  animation                    1,762 /    514 /    282
+  texture                      4,122 /    649 /    241
   shader_library               1,270 /    268 /    106
   material                     3,863 /    187 /     80
   particles                    2,335 /    141 /     67
   timpani_bank                    50 /     37 /     37
   unit                         1,784 /     44 /     37
   shader                         173 /     64 /     36
-  level                          710 /      9 /      8
+  level                          713 /      6 /      6
   flow                           155 /      4 /      1
   (18 further types are fully named: apb, bones, config, font, lua, mouse_cursor, network_config, package, )
 
 3. PACKAGES WITH THE MOST UNRESOLVED ROWS   (top 15)
 --------------------------------------------------------------------------------------------------
-     153  resource_packages/all_effects
-     132  resource_packages/menu
-     112  modules/d01_crypt/resources
-     112  modules/d01_lava/resources
+     152  resource_packages/all_effects
+     131  resource_packages/menu
+     110  modules/d01_crypt/resources
+     110  modules/d01_lava/resources
      109  resource_packages/d01_caves
      106  core/rendering/renderer
-     106  resource_packages/d01_lava
-     105  modules/d01_caves/resources
-     104  resource_packages/morak
-      95  resource_packages/d01_crypt
-      90  resource_packages/d01_arcade
+     105  resource_packages/d01_lava
+     103  resource_packages/morak
+     102  modules/d01_caves/resources
+      94  resource_packages/d01_crypt
+      89  resource_packages/d01_arcade
       82  core/rendering/mobile_renderer
       80  core/rendering/emulate_renderer
-      76  modules/menu/resources
+      74  modules/menu/resources
       53  modules/d01_hub_room/resources
 
 4. SWEEP HISTORY   (per-sweep status logs; +N summed over tier lines)
@@ -106,23 +106,23 @@ generated 2026-10-23 23:02   (regenerate with: python3 make_progress_report.py)
   ../Data/bundle_manifest/12_names_by_bundle.txt every name we hold, grouped by the bundle it ships in, alphabetical inside each (names only)
   ../Data/bundle_manifest/13_missing_by_hash.tsv the flat view: hash<TAB>under - every missing hash and the packages it sits in, one row per placement
   ../Data/matches.tsv                          every hit ever, hash<TAB>name
-  ../Data/FINDINGS.txt                         the full narrative, sections 1-69
+  ../Data/FINDINGS.txt                         the full narrative, sections 1-71
 
 7. WHERE THE WORK IS RECORDED   (FINDINGS.txt, most recent last)
 --------------------------------------------------------------------------------------------------
-    69.4  WHAT THE BLOCKS AND PROPS ARE MISSING.  `modules/d01_crypt/resources` (
-    68.5  WHY THE SUBSET SWEEPS ARE MOSTLY EMPTY - AND WHAT THAT MEANS.  A subset
-       1  TOC had (N+1) entries - a repeated "sentinel" of entry[0].  The engine'
-       2  Resource 0 got a 20-byte header with NO type and name.  Every resource 
-       3  Payloads were padded to a 4-byte boundary.  The engine advances to
-       1  TILE it - many instances of our unit, each carrying its own 8x8 patch, 
-       1  A KIND WITH NO REFERENCE MESH CANNOT BE RECOVERED.  Five nodes came bac
-       2  THE BOUNDING BOX CANNOT PICK A YAW.  A wall is symmetric along its leng
-       2  OUR floor unit placed 9 times, native stair + native pillar           -
-       3  OUR crane unit placed once, native floor + native stair               -
-       4  OUR crane MESH wearing the FLOOR template's trailer                   -
-       1  PLACEMENTS.  For every record of the deployed level: the quaternion the
-       2  UNITS.  For every shipped .unit: its mesh vertices against R_x(+90) . (
-      80  B, body all-zero, nav ignore) and everything else is the known-good flo
+       2  THE CHAINS WERE A STALE COUNT, NOT LOST RECORDS
+       0  B physics blob, 0 actors, 3 mesh blocks, extents 1.287 x 0.565 x 1.408
+     220  B 24+7*28.  `count` matches the actor table's shape-value count.  The 2
+   22164  B / count 36.  The extra bytes are the variable collision data.  `unit_
+       1  DEFAULT `none` ROLE.  `templates.none` was still the floor template, so
+       2  CHAINS.  `templates_by_kind` now maps `Double Chain` and `Elevator Chai
+       3  SPAWN.  With no floor-class custom unit, level_from_glb's spawn fallbac
+    1470  B, 1 mesh, section-1 0, **0 B physics**, actor table 0, nav 'ignore'.
+       1  DOUBLE ARRAY MODIFIERS.  `caverock_floor_4c_4c.001` has TWO geometry-no
+       2  NATIVE FLOOR.  `LIB_caverock_floor_4c_4c` was being BUILT as a custom u
+       3  CHAIN MATERIAL.  `Double Chain.001` is a separate kind (4 nodes, no LIB
+       1  FLOOR PIVOT.  `props/.../caverock_floor_4c_4c.unit` is corner-anchored 
+       2  JAW SCALE.  The author's imported jaw/top mesh is 1.869x the game's nat
+       3  TOP TEXTURE.  `props/d01_caves/caves_dragon_skull_01_top.unit` is shipp
 
 ==================================================================================================

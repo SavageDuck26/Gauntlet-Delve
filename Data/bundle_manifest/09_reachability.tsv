@@ -86,12 +86,10 @@ fe67aeb5cff90f31	texture	modules/d01_crypt/resources	0164ad48615ba9ed	174908	7	0
 d5fd50b3dadc7726	texture	resource_packages/heroes/wizard_equipment	49d4d51fb4291f95	11092	7	0	effects/wep_wizard_void_chain_hand
 663815a4702cc2a4	unit	modules/d01_lava/resources	0f07a1cb5132485b	78671	7	0	modules/d01_lava/quilts/exits/lava_quilt_exit__xxx_xxxxi_xix_ixxxx__01
 4c02b410cf9f5345	unit	modules/d01_caves/resources	3ee1f740a8e57e21	335342	7	0	modules/d01_caves/room_caves_floor_adventure_3_template
-c5e449bbe8eae132	level	modules/d01_lava/resources	0f07a1cb5132485b	1120	6	0	modules/d01_lava/dungeon_tiles/lavarock_dungeon_tiles_master
 e9ec5328ac964e7d	shader	modules/d01_crypt/resources	0164ad48615ba9ed	27408	6	0	modules/menu/resources
 1f2e34ee924a85c0	texture	modules/d01_crypt/resources	0164ad48615ba9ed	349684	6	0	modules/d01_crypt/resources
 5dc147c44cbca4d8	texture	modules/d01_crypt/resources	0164ad48615ba9ed	87540	6	0	props/d01_lava/lava_wood_metal_set_01
 66f6602d7f146925	texture	modules/d01_crypt/resources	0164ad48615ba9ed	349684	6	0	decals/decal_caves_floor_03
-ba97e5bb90fa4d82	texture	modules/d01_crypt/resources	0164ad48615ba9ed	43836	6	0	modules/menu/resources
 ca20dec7d6ad410c	texture	modules/d01_crypt/resources	0164ad48615ba9ed	174908	6	3	modules/menu/resources
 1701d9e4bee3a0da	texture	modules/menu/resources	07cdebae91f29fae	699220	6	0	blocks/d01_caves/swamp_civilization
 943117f188a2252f	texture	modules/d01_lava/resources	0f07a1cb5132485b	174932	6	0	blocks/d01_lava/lavastruct_set_c
@@ -125,7 +123,6 @@ e1abc83e10888b17	particles	resource_packages/all_effects	695b9dc585a733f4	1252	5
 55d151bbf2ab79b3	texture	modules/d01_crypt/resources	0164ad48615ba9ed	174908	5	0	modules/d01_crypt/resources
 b0f42be75f8b3d3d	texture	modules/d01_crypt/resources	0164ad48615ba9ed	87532	5	0	gameobjects/traps/spikeplate_caves_1c_1c
 b749df543ba75b9d	texture	modules/d01_crypt/resources	0164ad48615ba9ed	87540	5	0	resource_packages/base
-b7fd674ceadfde35	texture	resource_packages/d01_lava	1bbcb9610a009446	11068	5	0	characters/cultist_zealot/cultist_zealot
 f17f111a61a08d02	texture	resource_packages/d01_lava	1bbcb9610a009446	2876	5	0	gameobjects/spawners/spawner_lava_cultist
 e1e33a6ec9c994f5	texture	resource_packages/heroes/necromagus_ability	62bed773ef95d36e	11084	5	0	gameobjects/relics/vampire_heart_ring_tier3
 1c4e9a3f70a70df3	texture	resource_packages/all_effects	695b9dc585a733f4	22004	5	0	effects/wep_elf_special_root_bomb_pulse
@@ -149,7 +146,6 @@ fd11dc0c6f73d84c	particles	resource_packages/all_effects	695b9dc585a733f4	3744	4
 2d31a495babe6201	texture	modules/d01_crypt/resources	0164ad48615ba9ed	174908	4	0	modules/d01_crypt/resources
 32cfa81a47841268	texture	modules/d01_crypt/resources	0164ad48615ba9ed	21996	4	0	modules/d01_crypt/resources
 4717111bcf6d58f2	texture	modules/d01_crypt/resources	0164ad48615ba9ed	349684	4	3	modules/d01_lava/resources
-625054110b73f071	texture	modules/d01_crypt/resources	0164ad48615ba9ed	174908	4	3	modules/d01_crypt/resources
 7183d3cda348bb94	texture	modules/d01_crypt/resources	0164ad48615ba9ed	349684	4	0	props/d01_common/common_redwizard_table_02
 7ee88aad50f1bfe5	texture	modules/d01_crypt/resources	0164ad48615ba9ed	174908	4	0	modules/d01_crypt/resources
 a4fb991ef5a4b42b	texture	modules/d01_crypt/resources	0164ad48615ba9ed	349684	4	0	modules/d01_crypt/resources
@@ -216,7 +212,6 @@ a7de6cbd242ec045	particles	resource_packages/all_effects	695b9dc585a733f4	1240	3
 73d8218cd2ef706e	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	16536	3	0	core/rendering/base
 e9bfabf99f005d31	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	6685	3	0	core/rendering/default_shaders
 8fabab1ea59586c9	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	15885	3	0	core/rendering/particle_billboard
-37dd077b2b459502	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	114463	3	0	core/rendering/base
 4679be30f35ebccd	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	17167	3	0	core/rendering/particle_billboard
 91b93031c4194178	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	16031	3	0	core/rendering/particle_billboard
 e05537d76a133d48	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	20657	3	0	core/rendering/particle_billboard
@@ -228,16 +223,12 @@ a93003b4f77affd2	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	17682	3
 06a9bb467063b520	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	19058	3	0	core/rendering/particle_billboard
 7e8d5e079c4b26cd	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	11367	3	0	core/rendering/particle_billboard
 74f457a7480cf342	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	16958	3	0	core/rendering/particle_billboard
-f82ccc528aa9bf20	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	116379	3	0	core/rendering/base
 1d4ac1f24aadf057	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	21761	3	0	core/rendering/particle_billboard
 47b0bbbfb11f3dba	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	23422	3	0	core/rendering/particle_billboard
 8ffe0ba476466969	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	111187	3	0	core/rendering/base
-e0c5e1dff86bf2c6	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	76599	3	0	core/rendering/base
 31d011444108a032	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	15950	3	0	core/rendering/particle_billboard
-782b3bcdbcacfc4d	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	73675	3	0	core/rendering/base
 98a93be1aaa1e6ad	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	18678	3	0	core/rendering/particle_billboard
 7071dd06f7c8599f	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	12383	3	0	core/rendering/particle_billboard
-776a59857034ba42	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	77251	3	0	core/rendering/base
 bc462e367a80753e	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	21544	3	0	core/rendering/particle_billboard
 5351419cdc823d0a	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	19810	3	0	core/rendering/particle_billboard
 67850bb32b01f923	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	13167	3	0	core/rendering/particle_billboard
@@ -246,8 +237,6 @@ f5353d7b5a9281b5	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	18977	3
 25e62cf2f9f45366	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	14638	3	0	core/rendering/particle_billboard
 de3f4a73107afc32	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	21178	3	0	core/rendering/particle_billboard
 1dce86081d885c9d	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	15950	3	0	core/rendering/particle_billboard
-36d71f0a0a7cdd5a	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	76303	3	0	core/rendering/base
-08f154d1b6f24e6f	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	110951	3	0	core/rendering/base
 cb2fb78451682440	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	12979	3	0	core/rendering/particle_billboard
 4b87607e8edd9c38	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	21761	3	0	core/rendering/particle_billboard
 eb583a6a68d2534b	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	18053	3	0	core/rendering/particle_billboard
@@ -279,12 +268,10 @@ c78990e9b00a7f31	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	21664	3
 7e699426d11588a6	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	105747	3	0	core/rendering/base
 149a32ff6550050d	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	5774	3	0	core/rendering/default_shaders
 aa8223b8f4d196b5	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	26253	3	0	core/rendering/particle_billboard
-42f82e1cc8e8edcf	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	87883	3	0	core/rendering/base
 9ff3e8c87b6a6ce0	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	100859	3	0	core/rendering/base
 3f61cba4a77255a3	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	46269	3	0	core/rendering/particle_billboard
 fa07b0496a367ca7	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	22158	3	0	core/rendering/particle_billboard
 dff60edc30a1d475	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	5761	3	0	core/rendering/default_shaders
-b14b62c0f838a27b	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	76559	3	0	core/rendering/base
 3f290d77265464e6	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	76391	3	0	core/rendering/base
 6c017ab0a33b1d8f	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	75431	3	0	core/rendering/base
 0de43613efbfbb5c	shader_library	core/rendering/renderer	1a9c33dcd0301dfd	21742	3	0	core/rendering/particle_billboard
@@ -553,7 +540,6 @@ fcba9e4adba48a9f	animation	resource_packages/d01_lava	1bbcb9610a009446	10328	1	0
 1e3e86552194c2fe	animation	resource_packages/heroes/elf_base	2c8fb6cb55aba416	10480	1	0	resource_packages/heroes/elf_base
 4c0ea094c171d0ca	animation	resource_packages/heroes/elf_base	2c8fb6cb55aba416	5850	1	0	resource_packages/heroes/elf_base
 52a7652c2a81dc79	animation	resource_packages/heroes/elf_base	2c8fb6cb55aba416	5976	1	0	resource_packages/heroes/elf_base
-5703ccb9856b2757	animation	resource_packages/heroes/elf_base	2c8fb6cb55aba416	16300	1	0	resource_packages/heroes/elf_base
 efb941e14164054f	animation	resource_packages/heroes/elf_base	2c8fb6cb55aba416	6340	1	0	resource_packages/heroes/elf_base
 4a590b920307a481	animation	resource_packages/heroes/necromagus_base	40d0e0479ffe0c4c	8416	1	0	resource_packages/heroes/necromagus_base
 63df7d6a32350bd4	animation	resource_packages/heroes/necromagus_base	40d0e0479ffe0c4c	8424	1	0	resource_packages/heroes/necromagus_base
@@ -603,7 +589,6 @@ e9f141c57294d4f9	animation	resource_packages/heroes/warrior_base	67fdaf59c0374dc
 8d61b35a3b658856	animation	resource_packages/heroes/wizard_base	8c75217fc3fad29b	8582	1	0	resource_packages/heroes/wizard_base
 9497e9eea84b1292	animation	resource_packages/heroes/wizard_base	8c75217fc3fad29b	8440	1	0	resource_packages/heroes/wizard_base
 98638cfaf1a3cd82	animation	resource_packages/heroes/wizard_base	8c75217fc3fad29b	16520	1	0	resource_packages/heroes/wizard_base
-a0371f2caff16526	animation	resource_packages/heroes/wizard_base	8c75217fc3fad29b	18274	1	0	resource_packages/heroes/wizard_base
 cbcf29b9b2fa1294	animation	resource_packages/heroes/wizard_base	8c75217fc3fad29b	8848	1	0	resource_packages/heroes/wizard_base
 efeaf3ac3465bb85	animation	resource_packages/heroes/wizard_base	8c75217fc3fad29b	8212	1	0	resource_packages/heroes/wizard_base
 f11c76cdcd6a6d82	animation	resource_packages/heroes/wizard_base	8c75217fc3fad29b	5976	1	0	resource_packages/heroes/wizard_base
@@ -629,7 +614,6 @@ f35c7abb570568bf	animation	resource_packages/d01_caves	8d83784c3ee9305b	14608	1	
 f8cb00da80de5368	animation	resource_packages/d01_caves	8d83784c3ee9305b	4350	1	0	resource_packages/debug
 f918ce91d48ca554	animation	resource_packages/d01_caves	8d83784c3ee9305b	5592	1	0	resource_packages/debug
 4626123203f6db57	animation	resource_packages/relic_units	8f2f35367ac8cfd3	1106	1	0	resource_packages/heroes/elf_equipment
-159e47f3b2f3c453	animation	resource_packages/d01_arcade	bd1ab48c3674ac20	4562	1	0	resource_packages/debug
 1e40e2374b769163	animation	resource_packages/d01_arcade	bd1ab48c3674ac20	9588	1	0	resource_packages/debug
 1ffcaf85c755967f	animation	resource_packages/d01_arcade	bd1ab48c3674ac20	22008	1	0	resource_packages/debug
 2d1b3c1b2955b5e5	animation	resource_packages/d01_arcade	bd1ab48c3674ac20	11630	1	0	resource_packages/debug
@@ -650,7 +634,6 @@ c7b4a0f1031a8111	animation	resource_packages/d01_crypt	d17420e999bf5431	1700	1	0
 2603b86c20902a8a	animation	resource_packages/heroes/valkyrie_base	d2fac3c70e7333f9	6822	1	0	resource_packages/heroes/valkyrie_base
 3f91a233ba1a2fdf	animation	resource_packages/heroes/valkyrie_base	d2fac3c70e7333f9	15974	1	0	resource_packages/heroes/valkyrie_base
 42a823898881dfa4	animation	resource_packages/heroes/valkyrie_base	d2fac3c70e7333f9	10488	1	0	resource_packages/heroes/valkyrie_base
-5aa309b0e72eed3e	animation	resource_packages/heroes/valkyrie_base	d2fac3c70e7333f9	14828	1	0	resource_packages/heroes/valkyrie_base
 a1826fc2c7f8f300	animation	resource_packages/heroes/valkyrie_base	d2fac3c70e7333f9	6786	1	0	resource_packages/heroes/valkyrie_base
 c13efac01f5fed27	animation	resource_packages/heroes/valkyrie_base	d2fac3c70e7333f9	5288	1	0	resource_packages/heroes/valkyrie_base
 e0bb4f3b6a1adca4	animation	resource_packages/heroes/valkyrie_base	d2fac3c70e7333f9	4784	1	0	resource_packages/heroes/valkyrie_base
@@ -736,9 +719,7 @@ eceebae2879afffa	texture	modules/d01_lava/resources	0f07a1cb5132485b	21996	1	0	p
 da7211ee1a25a79a	texture	resource_packages/d01_lava	1bbcb9610a009446	43836	1	0	resource_packages/d01_caves
 c6e178fe91aef431	texture	resource_packages/heroes/necromagus_ability	62bed773ef95d36e	11156	1	0	resource_packages/relic_units
 bd25aa4bd49cf85b	texture	resource_packages/particle_effects	67e5459af7473498	21996	1	0	resource_packages/all_effects
-a0120a5527d81708	texture	resource_packages/all_effects	695b9dc585a733f4	22004	1	0	resource_packages/all_effects
 95c3ef556470e797	texture	resource_packages/splash	bc1322b850aa1afd	10580	1	0	resource_packages/splash
-01c96de3c37a4a16	texture	resource_packages/menu	ec181385e7000cf1	1524	1	0	resource_packages/menu
 049e0a1efa42d921	texture	resource_packages/menu	ec181385e7000cf1	159236	1	0	menu/level_select
 0863aaf66df2b9b7	texture	resource_packages/menu	ec181385e7000cf1	5612	1	0	menu/level_select
 0d1bc97598464de0	texture	resource_packages/menu	ec181385e7000cf1	375924	1	0	resource_packages/menu
@@ -806,7 +787,6 @@ cf87718f0422d5e0	unit	modules/d01_lava/resources	0f07a1cb5132485b	12223	1	0	modu
 e1fbae1cb7a59595	unit	modules/d01_hub_room/resources	2dcf25b90002fc07	28584	1	0	modules/d01_hub_room/hub_room_teleport
 7b1a13643b02dc18	unit	modules/d01_caves/resources	3ee1f740a8e57e21	90689	1	0	modules/d01_caves/room_caves_floor_adventure_1_template
 ef070bebd19a23cf	unit	modules/d01_caves/resources	3ee1f740a8e57e21	2406	1	1	modules/d01_caves/quilts/base/caves_quilt_straight__xx_e_xx_e__07_spider
-08958446a27515bf	level	modules/d01_lava/resources	0f07a1cb5132485b	8352	0	0	
 e1eac81d372142af	level	modules/d01_caves/resources	3ee1f740a8e57e21	90592	0	0	
 1dee006f6dfdc4cd	particles	resource_packages/all_effects	695b9dc585a733f4	3124	0	0	
 556555a003860381	particles	resource_packages/all_effects	695b9dc585a733f4	2652	0	0	

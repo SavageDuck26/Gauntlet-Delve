@@ -1,4 +1,4 @@
-14,053 names in 75 bundles, alphabetical within each (generated 2026-10-23 23:02)
+14,071 names in 75 bundles, alphabetical within each (generated 2026-11-30 12:20)
 
 ### 44bcc04093e5c506   core/editor_slave/level_editor/baked_lighting   (1 name)
 ------------------------------------------------------------------------------
@@ -1535,7 +1535,7 @@
   foundation/sol/generate_foundation_sol
   foundation/sol/generate_project_sol
 
-### 3ee1f740a8e57e21   modules/d01_caves/resources   (1,041 names)
+### 3ee1f740a8e57e21   modules/d01_caves/resources   (1,044 names)
 ------------------------------------------------------------------------------
   achievement_icons/accomplished_master
   blocks/common/invisible_wall_2c
@@ -2329,6 +2329,7 @@
   modules/d01_lava/dungeon_tiles/lavarock_8c_8c_c_w_c_g_01
   modules/d01_lava/dungeon_tiles/lavarock_8c_8c_c_w_u_u_01
   modules/d01_lava/dungeon_tiles/lavarock_8c_8c_d_c_g_c_01
+  modules/d01_lava/dungeon_tiles/lavarock_8c_8c_g_g_g_g_04_temple
   modules/d01_lava/dungeon_tiles/lavarock_8c_8c_g_g_g_u_02
   modules/d01_lava/dungeon_tiles/lavarock_8c_8c_g_g_u_g_02
   modules/d01_lava/dungeon_tiles/lavarock_8c_8c_g_u_g_g_02
@@ -2437,6 +2438,8 @@
   props/d01_caves/spiderweb_01
   props/d01_caves/spiderweb_01_diff
   props/d01_caves/spiked_wall_01
+  props/d01_caves/swamp_caverock_stalagmites_01
+  props/d01_caves/swamp_caverock_stalagmites_02
   props/d01_caves/swamp_root_01
   props/d01_caves/swamp_roots_01_dif
   props/d01_caves/swamp_roots_01_normal
@@ -2579,7 +2582,7 @@
   textures/flat_norm
   textures/white
 
-### 0164ad48615ba9ed   modules/d01_crypt/resources   (1,229 names)
+### 0164ad48615ba9ed   modules/d01_crypt/resources   (1,231 names)
 ------------------------------------------------------------------------------
   achievement_icons/accomplished_master
   audio/enemy_mummy
@@ -3571,6 +3574,8 @@
   props/d01_caves/planks_03
   props/d01_caves/spiderweb_01
   props/d01_caves/spiderweb_01_diff
+  props/d01_caves/swamp_caverock_stalagmites_01
+  props/d01_caves/swamp_caverock_stalagmites_02
   props/d01_common/banner_torn_01
   props/d01_common/banner_torn_01_var01
   props/d01_common/banner_torn_01_var01_diff
@@ -4087,7 +4092,7 @@
   shaders/lava_flow
   shaders/tutorial_sand
 
-### 0f07a1cb5132485b   modules/d01_lava/resources   (969 names)
+### 0f07a1cb5132485b   modules/d01_lava/resources   (971 names)
 ------------------------------------------------------------------------------
   achievement_icons/accomplished_master
   blocks/common/invisible_wall_2c
@@ -4649,6 +4654,7 @@
   modules/d01_lava/dungeon_tiles/lavarock_8c_8c_g_g_g_g_01
   modules/d01_lava/dungeon_tiles/lavarock_8c_8c_g_g_g_g_02_rocks
   modules/d01_lava/dungeon_tiles/lavarock_8c_8c_g_g_g_g_03_hole
+  modules/d01_lava/dungeon_tiles/lavarock_8c_8c_g_g_g_g_04_temple
   modules/d01_lava/dungeon_tiles/lavarock_8c_8c_g_g_g_g_05_end
   modules/d01_lava/dungeon_tiles/lavarock_8c_8c_g_g_g_u_01
   modules/d01_lava/dungeon_tiles/lavarock_8c_8c_g_g_g_u_02
@@ -4753,6 +4759,7 @@
   modules/d01_lava/quilts/base/lava_quilt_straight__xx_e_xx_e__03_temple
   modules/d01_lava/quilts/base/lava_quilt_straight__xx_e_xx_e__04_rocks
   modules/d01_lava/quilts/base/lava_quilt_straight__xx_i_xx_o__01_crankbridge
+  modules/d01_lava/quilts/base/lava_quilt_straight__xx_o_xx_i__01_crankbridge
   modules/d01_lava/quilts/base/lava_quilt_turn__e_e_x_x__01
   modules/d01_lava/quilts/base/lava_quilt_turn__e_e_x_x__01_rocks
   modules/d01_lava/quilts/base/lava_quilt_turn__e_e_x_x__01_temple
@@ -5059,7 +5066,7 @@
   textures/flat_norm
   textures/white
 
-### 07cdebae91f29fae   modules/menu/resources   (431 names)
+### 07cdebae91f29fae   modules/menu/resources   (433 names)
 ------------------------------------------------------------------------------
   blocks/d01_caves/caverock_border_low_diff
   blocks/d01_caves/caverock_border_low_norm
@@ -5393,6 +5400,8 @@
   props/d01_caves/spider_den_wall_02
   props/d01_caves/spider_den_wall_02_diff
   props/d01_caves/spider_den_wall_02_norm
+  props/d01_caves/swamp_caverock_stalagmites_01
+  props/d01_caves/swamp_caverock_stalagmites_02
   props/d01_caves/swamp_stone_01_dif
   props/d01_common/banner_torn_01
   props/d01_common/banner_torn_01_var01
@@ -5493,7 +5502,7 @@
   shaders/sky_plane_colosseum
   shaders/sky_plane_titlescreen
 
-### 695b9dc585a733f4   resource_packages/all_effects   (976 names)
+### 695b9dc585a733f4   resource_packages/all_effects   (977 names)
 ------------------------------------------------------------------------------
   characters/orc_juggernaut/orc_juggernaut_sword
   characters/orc_juggernaut/orc_juggernaut_weapon_pieces
@@ -6262,6 +6271,7 @@
   effects/textures/normal_smoke_01
   effects/textures/normal_spike
   effects/textures/rb_blue_shockwave
+  effects/textures/rb_disk
   effects/textures/rb_fire_ring
   effects/textures/rb_fire_spiral
   effects/textures/stunned
@@ -6894,7 +6904,7 @@
   shaders/effects_sphere
   shaders/heart
 
-### bd1ab48c3674ac20   resource_packages/d01_arcade   (554 names)
+### bd1ab48c3674ac20   resource_packages/d01_arcade   (555 names)
 ------------------------------------------------------------------------------
   ability_units/spawners/spawner_exploding_burning
   ability_units/spawners/spawner_mortar_mine
@@ -7100,6 +7110,7 @@
   characters/skeleton_commander/skeleton_commander_headless
   characters/skeleton_defender/animations/get_up
   characters/skeleton_defender/animations/idle
+  characters/skeleton_defender/animations/noshield_stagger_back
   characters/skeleton_defender/animations/taunt
   characters/skeleton_defender/animations/walk_fast
   characters/skeleton_defender/animations/walk_mid
@@ -7897,7 +7908,7 @@
   textures/status_effect_texture
   textures/white
 
-### d17420e999bf5431   resource_packages/d01_crypt   (559 names)
+### d17420e999bf5431   resource_packages/d01_crypt   (560 names)
 ------------------------------------------------------------------------------
   ability_units/spawners/spawner_exploding_burning
   ability_units/spawners/spawner_mortar_mine
@@ -8103,6 +8114,7 @@
   characters/skeleton_commander/skeleton_commander_headless
   characters/skeleton_defender/animations/get_up
   characters/skeleton_defender/animations/idle
+  characters/skeleton_defender/animations/noshield_stagger_back
   characters/skeleton_defender/animations/taunt
   characters/skeleton_defender/animations/walk_fast
   characters/skeleton_defender/animations/walk_mid
@@ -8607,7 +8619,7 @@
   textures/flat_norm
   textures/white
 
-### 1bbcb9610a009446   resource_packages/d01_lava   (458 names)
+### 1bbcb9610a009446   resource_packages/d01_lava   (459 names)
 ------------------------------------------------------------------------------
   ability_units/spawners/spawner_exploding_burning
   ability_units/spawners/spawner_mortar_mine
@@ -9066,6 +9078,7 @@
   shaders/spawner_exploding
   shaders/spawners_pulse
   textures/black
+  textures/character_dissolve
   textures/flat_norm
 
 ### b22560b172a4cff8   resource_packages/elias   (13 names)
@@ -9454,9 +9467,10 @@
 ------------------------------------------------------------------------------
   audio/heroes_elf
 
-### 2c8fb6cb55aba416   resource_packages/heroes/elf_base   (168 names)
+### 2c8fb6cb55aba416   resource_packages/heroes/elf_base   (169 names)
 ------------------------------------------------------------------------------
   characters/avatar_base
+  characters/avatar_elf/animations/ability_lever_pull
   characters/avatar_elf/animations/blink_offset
   characters/avatar_elf/animations/blink_open_offset
   characters/avatar_elf/animations/bow_attack_fast1
@@ -10269,10 +10283,11 @@
 ------------------------------------------------------------------------------
   audio/heroes_valkyrie
 
-### d2fac3c70e7333f9   resource_packages/heroes/valkyrie_base   (187 names)
+### d2fac3c70e7333f9   resource_packages/heroes/valkyrie_base   (188 names)
 ------------------------------------------------------------------------------
   characters/avatar_base
   characters/avatar_valkyrie/animations/ability_dash_bash
+  characters/avatar_valkyrie/animations/ability_lever_pull
   characters/avatar_valkyrie/animations/attack_mace_strike
   characters/avatar_valkyrie/animations/blink_default
   characters/avatar_valkyrie/animations/blink_open
@@ -11049,10 +11064,11 @@
 ------------------------------------------------------------------------------
   audio/heroes_wizard
 
-### 8c75217fc3fad29b   resource_packages/heroes/wizard_base   (176 names)
+### 8c75217fc3fad29b   resource_packages/heroes/wizard_base   (177 names)
 ------------------------------------------------------------------------------
   characters/avatar_base
   characters/avatar_wizard/abilities/spell_frost_serpents
+  characters/avatar_wizard/animations/ability_lever_pull
   characters/avatar_wizard/animations/ability_talisman_01
   characters/avatar_wizard/animations/ability_talisman_02
   characters/avatar_wizard/animations/ability_talisman_03
@@ -11408,7 +11424,7 @@
 ------------------------------------------------------------------------------
   localization/game_strings
 
-### ec181385e7000cf1   resource_packages/menu   (863 names)
+### ec181385e7000cf1   resource_packages/menu   (864 names)
 ------------------------------------------------------------------------------
   achievement_icons/accomplished_master
   achievement_icons/accomplished_master_locked
@@ -11932,6 +11948,7 @@
   hud/talking_bubble
   hud/tooltip_background
   hud/tooltip_bracket
+  hud/voice_chatting
   loading_screens/caves_01
   loading_screens/crypt_01
   loading_screens/lava_01
@@ -12521,7 +12538,7 @@
   modules/debug/resources
   modules/menu/resources
 
-### feec2c9522011d13   resource_packages/morak   (617 names)
+### feec2c9522011d13   resource_packages/morak   (618 names)
 ------------------------------------------------------------------------------
   audio/enemy_grunt
   audio/enemy_morak
@@ -12842,6 +12859,7 @@
   characters/skeleton_commander/skeleton_commander_headless
   characters/skeleton_defender/animations/get_up
   characters/skeleton_defender/animations/idle
+  characters/skeleton_defender/animations/noshield_stagger_back
   characters/skeleton_defender/animations/taunt
   characters/skeleton_defender/animations/walk_fast
   characters/skeleton_defender/animations/walk_mid

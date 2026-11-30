@@ -389,15 +389,58 @@ def display_path(path) -> str:
     return p.replace(home, "~", 1) if home and home in p else p
 
 
-def write_file_tree(install_root: Path, out_dir: Path):
+# --shipped-only: the live install also holds the loader's level captures
+# (binaries/levels), mods/, backups, its DLL and logs.  Keep only the game.
+GAME_CONTENTS_FILES = {
+    "bundle_database.data", "settings.ini", "settings_ls.ini",
+    "settings_scea.ini", "settings_scea_latam.ini", "settings_sceasia.ini",
+    "settings_scee.ini",
+}
+GAME_BINARIES = {
+    "APEX_ClothingGPU_x86.dll", "APEX_Clothing_x86.dll",
+    "ApexFramework_x86.dll", "ClientRegistry.blob", "elias.dll",
+    "gauntlet.exe", "LightFX.dll", "nvToolsExt32_1.dll",
+    "PhysX3Common_x86.dll", "PhysX3Gpu_x86.dll", "PhysX3_x86.dll",
+    "steam_api.dll", "steam.dll",
+}
+
+
+def shipped_file(rel: str, shipped_bundles) -> bool:
+    """True if `rel` is a shipped game file (not a mod, loader or capture)."""
+    parts = Path(rel).parts
+    if not parts:
+        return False
+    if parts[0] == "Gauntlet-Source-DO_NOT_EDIT":
+        return True
+    if parts[0] == "contents" and len(parts) == 2:
+        name = parts[1]
+        base = name[:-7] if name.endswith(".stream") else name
+        return base in shipped_bundles or name in GAME_CONTENTS_FILES
+    if parts[0] == "binaries" and len(parts) == 2:
+        return parts[1] in GAME_BINARIES
+    return False
+
+
+def write_file_tree(install_root: Path, out_dir: Path, shipped_only=False,
+                    exclude_bundles=()):
     rows = []
+    shipped_bundles = set()
+    if shipped_only:
+        db_path = install_root / "contents" / "bundle_database.data"
+        if db_path.exists():
+            _version, entries = parse_bundle_database(db_path)
+            shipped_bundles = {e["name"] for e in entries} - set(exclude_bundles)
     for path in sorted(install_root.rglob("*")):
-        if path.is_file():
-            try:
-                size = path.stat().st_size
-            except OSError:
-                size = 0
-            rows.append((str(path.relative_to(install_root)), size))
+        if not path.is_file():
+            continue
+        rel = str(path.relative_to(install_root))
+        if shipped_only and not shipped_file(rel, shipped_bundles):
+            continue
+        try:
+            size = path.stat().st_size
+        except OSError:
+            size = 0
+        rows.append((rel, size))
 
     txt = out_dir / "00_file_tree.txt"
     with open(txt, "w", encoding="utf-8") as f:
@@ -676,9 +719,9 @@ def main():
     ap.add_argument("--no-decompress", action="store_true",
                     help="Read only the TOC (fast, low memory)")
     ap.add_argument("--shipped-only", action="store_true",
-                    help="Ignore bundles absent from bundle_database.data "
-                         "(installed mods); the catalogue then describes the "
-                         "shipped game only")
+                    help="Only the shipped game: bundles registered in "
+                         "bundle_database.data, game binaries and game data files. "
+                         "Excludes mods, binaries/levels captures, backups, DLL and logs.")
     ap.add_argument("--exclude-bundle", action="append", default=[],
                     metavar="HASH",
                     help="Skip this bundle id (repeatable)")
@@ -694,7 +737,9 @@ def main():
 
     file_rows = []
     if args.only in ("files", "all"):
-        file_rows = write_file_tree(install_root, out_dir)
+        file_rows = write_file_tree(install_root, out_dir,
+                                    shipped_only=args.shipped_only,
+                                    exclude_bundles=args.exclude_bundle)
         print("File tree    : %d files -> 00_file_tree.txt" % len(file_rows))
 
     db_version = None

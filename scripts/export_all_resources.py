@@ -4,8 +4,8 @@ Dump every resource in the shipped build as a file, named and with an extension.
 
 The point is to stop needing tools to look at the game: the catalogue knows every
 resource's type and (for 17,861 of 20,004 rows) its name, and a resource's body is
-just bytes inside a bundle.  So this walks every bundle, cuts each body out, and
-writes it to
+just bytes inside a bundle.  So this walks every bundle the catalogue knows
+(registered mod bundles are skipped), cuts each body out, and writes it to
 
     <out>/named/<name>.<ext>            name known, extension from the type
     <out>/unresolved/<pkg>/<hash>.<ext> name not known - the gaps, kept visible
@@ -91,13 +91,18 @@ def catalogue_rows():
     return out
 
 
-def bundle_files(contents):
-    """Only real bundles: their file names are 16 hex digits (the package hash)."""
+def bundle_files(contents, allowed=None):
+    """Only real shipped bundles: 16 hex digits, and in the catalogue when given."""
     out = {}
+    skipped = 0
     for f in contents.iterdir():
-        if f.is_file() and re.fullmatch(r"[0-9a-f]{16}", f.name):
-            out[f.name] = f
-    return out
+        if not (f.is_file() and re.fullmatch(r"[0-9a-f]{16}", f.name)):
+            continue
+        if allowed is not None and f.name not in allowed:
+            skipped += 1
+            continue
+        out[f.name] = f
+    return out, skipped
 
 
 def bodies_of(path):
@@ -209,9 +214,12 @@ def main():
         return
 
     cat = catalogue_rows()
-    files = bundle_files(contents)
+    allowed = {bundle for bundle, _index in cat}
+    files, skipped = bundle_files(contents, allowed)
     print(f"install contents : {contents}")
     print(f"bundles          : {len(files)}")
+    if skipped:
+        print(f"custom skipped   : {skipped}")
     print(f"catalogue rows   : {len(cat):,}")
     print(f"output           : {out}", flush=True)
 
