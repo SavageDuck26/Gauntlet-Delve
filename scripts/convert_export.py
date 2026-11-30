@@ -38,8 +38,12 @@ UGG_HEADER = 16
 
 def convert_png(src, dst, _tmp):
     try:
+        from io import BytesIO
         from PIL import Image
-        im = Image.open(src)
+        raw = src.read_bytes()
+        cut = raw.find(b"DDS ")
+        # A streamed texture carries a short wrapper before the DDS blob.
+        im = Image.open(BytesIO(raw[cut:])) if 0 < cut < 64 else Image.open(src)
         im.load()                       # DDS decodes lazily; force it here
         if im.mode not in ("RGB", "RGBA"):
             im = im.convert("RGBA")

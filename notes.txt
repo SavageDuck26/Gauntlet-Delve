@@ -1,0 +1,48 @@
+
+Levels:
+2e5799e5242acdee - debug level, flat planes and wagons, light above each. 
+3e4d2e68729bb41c - half crank bridge with crank
+01585bdee840cfb8 - caves hallway, gold on floor (I think pre-slayer)
+08958446a27515bf - crank bridge full (must be lava quilt)
+c5e449bbe8eae132 - lava prefab of some sort (altar?)
+ca90915518001ff7 - caves medium/large encounter, spider den assets
+e1eac81d372142af - extremely long caves hallway, spider assets everywhere (must be pre-slayer or deprecated)
+f6e003b8ed3e7eb7 - likely deprecated crypt colosseum, has spinner traps
+
+GLBs:
+0a034e4472e3aa85 - curved stairs (swamp material)
+1b53f5adcfff1461 - lava pillar road (looks unfinished)
+2a02366d8b5f5a83 - lava gate (material: `m_lava_wood_metal_set_01`)
+2e5618907cc69809 - tutorial platform (pre-slayer)
+4c02b410cf9f5345 - m_swamp_civilization_wall_03 (self explanatory)
+4cf7f2c3ef37b1af - m_civilization_castle_wall_top_02, m_civilization_castle_wall_01
+05b95a956d2b2f06 - lava pillar road curved (maybe prefab?) ("dragon road" name by players)
+5b6437107c269db5 - m_swamp_stones (single stone)
+7b1a13643b02dc18 - m_graveyard_stairs, looks like ornate grave??? Never seen this before.
+9e8805ce8a795fed - pushable edges for cave level (maybe prefab)
+14cd73948d8450a0 - m_lavastruct_lavaflow, m_lava_stream (crossed piece -> +)
+16aa2fd70893a12e - curved stairs (lava material)
+42a08ab0c1e8a484 - lava stream (T connector piece)
+55a7e9ec49b6ddcc - m_lavastruct_doorarch_01 (small housing/structures for decor)
+57a38789f2c4baa5 - m_tutorial_cliff_01 (super deep, pre-slayer I think)
+69d0416658f5f934 - m_caves_water_01 (floor?)
+71d81979402a0c01 - m_lavastruct_goat_satan_statue (self explanatory)
+073b9e0a1c6f6783 - m_civilization_castle_wall_02, m_civilization_castle_wall_top_02
+87a81704355b6166 - m_civilization_castle_wall_01, same as `073b9e0a1c6f6783` but longer
+93f1d4141e624ab2 - m_lava_warterfall_01
+98d41dc3de48ace0 - m_lavastruct_railing_01
+135ab7fc557b0e7b - caves campaign floor for three idols to open 3-key gate.
+290d2a7170e11033 - crypt campaign floor for three idols to open 3-key gate.
+350ee84dacd4a224 - m_colosseums_floor_ornament_01 (?????)
+663815a4702cc2a4 - m_lava_wood_metal_set_01, same as `2a02366d8b5f5a83` but longer
+a2af86e27d41c592 - curved stairs (swamp material), 0a034e4472e3aa85 but mirrored
+b9de2b2f3407555c - m_lavastruct_floor_02 (normal floor)
+b24d44becaece1d5 - m_caverock_wall (normal wall)
+b73b0c48f5078d88 - m_lava_waterfall_calm
+bdfb7da18607f132 - lava pillar road curved, other side of `05b95a956d2b2f06`
+cf87718f0422d5e0 - m_lava_waterfall_calm, small flow
+cff5c6316b30bf53 - m_pedestal_02 (outer ring?)
+db79169660ed9629 - curved stairs (lava material), `16aa2fd70893a12e` but mirrored
+e1fbae1cb7a59595 - m_tutorial_platform (slayer edition, interact with in tutorial object)
+e55b8a5ce3a58d36 - m_swamp_stones, larger still single stone
+ef070bebd19a23cf - m_caverock_floor_01, slightly inclined
