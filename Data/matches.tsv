@@ -6378,3 +6378,5 @@ ba97e5bb90fa4d82	props/d01_caves/swamp_caverock_stalagmites_01
 01c96de3c37a4a16	hud/voice_chatting
 a0120a5527d81708	effects/textures/rb_disk
 b7fd674ceadfde35	textures/character_dissolve
+08958446a27515bf	modules/d01_lava/quilts/base/lava_quilt_straight__xx_o_xx_i__01_crankbridge
+c5e449bbe8eae132	modules/d01_lava/dungeon_tiles/lavarock_8c_8c_g_g_g_g_04_temple
