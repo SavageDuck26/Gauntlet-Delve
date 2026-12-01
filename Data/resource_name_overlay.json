@@ -6987,5 +6987,6 @@
   "d73d69cf344656d9": "characters/boss_mummy/animations/heart_beat",
   "95fd22e336294925": "characters/boss_morak/animations/death_cinematic",
   "bff68bef7334f442": "base:instanced:colored_specular:diffuse_map:self_illumination_map:self_illumination_multiplier_map:static_lighting",
-  "9ff3e8c87b6a6ce0": "base:instanced:colored_specular:diffuse_map:self_illumination_map:silhouette:silhouette_decals_group_level"
+  "9ff3e8c87b6a6ce0": "base:instanced:colored_specular:diffuse_map:self_illumination_map:silhouette:silhouette_decals_group_level",
+  "402c8d6e26caf96f": "hud/action_icons/warrior_ultimate_improvising"
 }
