@@ -7006,5 +7006,7 @@
   "a5b7cf4d58b6cfad": "effects/textures/additive_tendrils",
   "fceb8f6ef22243ec": "props/d01_lava/corruption_shard_01_veins",
   "be1ee46f286de56e": "shaders/transparent_blended",
-  "43ddef0511c8241e": "shaders/static_dome"
+  "43ddef0511c8241e": "shaders/static_dome",
+  "7b1a13643b02dc18": "blocks/d01_caves/stairs/coffinplatform",
+  "cdeba9702f823771": "effects/cha_demon_heavy_drool"
 }
