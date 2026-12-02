@@ -6401,3 +6401,5 @@ f37bcd763335cb3a	effects/textures/alpha_keyhole
 e40f69bdf55bc8f5	effects/meshes/rocks_01_sandstone
 a5b7cf4d58b6cfad	effects/textures/additive_tendrils
 fceb8f6ef22243ec	props/d01_lava/corruption_shard_01_veins
+be1ee46f286de56e	shaders/transparent_blended
+43ddef0511c8241e	shaders/static_dome
