@@ -6998,5 +6998,11 @@
   "e5557fcffb58c25f": "decals/pothole_sandy",
   "65040a1cbc0d89fa": "blocks/d01_hub_room/env_tutorial",
   "42e996d6b741065b": "shaders/gui_map_gold_glitter",
-  "7c8a696a9d411aca": "shaders/gui_shop_item_equipped"
+  "7c8a696a9d411aca": "shaders/gui_shop_item_equipped",
+  "695571c5c5c39ce3": "characters/demon_heavy/animations/ability_supernova_exit",
+  "76daf87ef6891e63": "effects/textures/additive_feathers",
+  "f37bcd763335cb3a": "effects/textures/alpha_keyhole",
+  "e40f69bdf55bc8f5": "effects/meshes/rocks_01_sandstone",
+  "a5b7cf4d58b6cfad": "effects/textures/additive_tendrils",
+  "fceb8f6ef22243ec": "props/d01_lava/corruption_shard_01_veins"
 }
