@@ -14,11 +14,17 @@ Sources (missing ones are skipped):
     data/vocab/bundle_words.txt words found inside bundle bodies
     data/vocab/recovered_names.txt  + their leaf/path tokens (always)
     reference/Stingray-Docs-md/ the engine documentation crawl
+    /usr/share/dict/*           the system English dictionary (always, uncapped)
     <any> --corpus FILE ...     extra text corpora
 
 Tokens are lowercased word runs (a-z0-9, len >= 2) plus snake_case combinations
 of 2-3 words that literally occur, ranked by frequency and capped by
 --max-tokens (mutate cost grows linearly with this number).
+
+The system dictionary is the one pool no sweep ever drew from, which is why a
+name like `warrior_ultimate_improvising` sat unrecovered: "improvising" occurs in
+no mined corpus, only in /usr/share/dict.  Its words are therefore unioned in
+*after* the frequency cap, so corpus noise can never crowd the dictionary out.
 
     python3 tools/make_tokens_big.py --max-tokens 80000
 """
@@ -47,6 +53,15 @@ OPTIONAL_CORPORA = [
     REPO / "Stingray-Web-Mine" / "web_candidates.txt",
 ]
 DOC_DIR = REPO / "reference" / "Stingray-Docs-md"
+
+# The system dictionary - the pool no sweep ever drew from.  The first that
+# exists wins; a machine without one simply gets the corpus tokens alone.
+SYS_DICTS = [
+    pathlib.Path("/usr/share/dict/american-english"),
+    pathlib.Path("/usr/share/dict/british-english"),
+    pathlib.Path("/usr/share/dict/words"),
+]
+DICT_WORD = re.compile(r"[a-z]{2,}")
 
 WORD = re.compile(r"[a-z0-9]{2,}")
 SNAKE = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+){1,2}")
@@ -92,11 +107,23 @@ def main() -> None:
             n += 1
         used.append(f"Stingray-Docs-md ({n} files)")
 
+    # the system dictionary: collect whole words, later unioned in uncapped
+    dict_words: set[str] = set()
+    for p in SYS_DICTS:
+        if p.is_file():
+            ws = {w for w in (ln.strip().lower() for ln in
+                              p.read_text(errors="replace").splitlines())
+                  if DICT_WORD.fullmatch(w)}
+            if ws:
+                dict_words |= ws
+                used.append(f"{p.name} ({len(ws)} dict words)")
+
     # keep the list word-like: no paths, no dots, sane length
     keep = {t: c for t, c in counts.items()
             if 2 <= len(t) <= 40 and "." not in t and "/" not in t and not t.isdigit()}
     ranked = sorted(keep.items(), key=lambda kv: (-kv[1], kv[0]))[: args.max_tokens]
-    tokens = sorted(t for t, _ in ranked)
+    # union the dictionary in *after* the cap so it can never be crowded out
+    tokens = sorted({t for t, _ in ranked} | dict_words)
 
     pathlib.Path(args.out).write_text("\n".join(tokens) + "\n")
     print(f"corpora: {'; '.join(used)}")

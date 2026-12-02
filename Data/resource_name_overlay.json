@@ -6988,5 +6988,15 @@
   "95fd22e336294925": "characters/boss_morak/animations/death_cinematic",
   "bff68bef7334f442": "base:instanced:colored_specular:diffuse_map:self_illumination_map:self_illumination_multiplier_map:static_lighting",
   "9ff3e8c87b6a6ce0": "base:instanced:colored_specular:diffuse_map:self_illumination_map:silhouette:silhouette_decals_group_level",
-  "402c8d6e26caf96f": "hud/action_icons/warrior_ultimate_improvising"
+  "402c8d6e26caf96f": "hud/action_icons/warrior_ultimate_improvising",
+  "3b5632719ad8a10e": "characters/demon_heavy/animations/ability_supernova",
+  "0d8b81a44d15bd54": "characters/demon_heavy/animations/idle_sway",
+  "c56aa0a5b2f0c9be": "effects/gam_spawner_swamp_red_t2",
+  "f5c56304bb876120": "effects/gam_spawner_swamp_red_t3",
+  "556555a003860381": "effects/gam_spawner_swamp_red_t1",
+  "94cb647ee61d4157": "decals/mold_01",
+  "e5557fcffb58c25f": "decals/pothole_sandy",
+  "65040a1cbc0d89fa": "blocks/d01_hub_room/env_tutorial",
+  "42e996d6b741065b": "shaders/gui_map_gold_glitter",
+  "7c8a696a9d411aca": "shaders/gui_shop_item_equipped"
 }
