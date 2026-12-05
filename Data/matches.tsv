@@ -6455,3 +6455,7 @@ d5fd50b3dadc7726	effects/textures/atlas_lightning_wobbly
 06abc9c97144e9b1	effects/item_food_ham_destroyed
 31b5f4238f187726	effects/item_food_turkey_destroyed
 d94e836937cfc7a6	effects/cha_beast_dripping_spit
+4c02b410cf9f5345	blocks/d01_caves/walls/swamp_civilization_doorarch_01
+663815a4702cc2a4	blocks/d01_lava/walls/lavastruct_spike_wall_4c
+2a02366d8b5f5a83	blocks/d01_lava/walls/lavastruct_spike_wall_2c
+db79169660ed9629	blocks/d01_lava/stairs/lavastruct_curved_stairs_4c
