@@ -7053,5 +7053,10 @@
   "cb81cf0d6612bbd2": "rendering/ss_sirens_call",
   "bfcc23881d9d0ac3": "effects/textures/additive_burst_chunks",
   "bd25aa4bd49cf85b": "effects/textures/additive_beam_weave",
-  "d5fd50b3dadc7726": "effects/textures/atlas_lightning_wobbly"
+  "d5fd50b3dadc7726": "effects/textures/atlas_lightning_wobbly",
+  "4188ea8092d3041a": "effects/cha_corruption_zombie_explosion",
+  "81d8cfe485ae6909": "effects_ui/achievement_icon_unlock_gold",
+  "06abc9c97144e9b1": "effects/item_food_ham_destroyed",
+  "31b5f4238f187726": "effects/item_food_turkey_destroyed",
+  "d94e836937cfc7a6": "effects/cha_beast_dripping_spit"
 }
